@@ -26,6 +26,7 @@ subroutine write_flags
      call set("-fcoarray")
 
      call no("COARRAY")
+     call no("IMAGE_QUERY")
 
      ! issue #205953
      call no("NUM_IMAGES_TEAM")
@@ -36,6 +37,7 @@ subroutine write_flags
 #  elif __flang_major__ == 23
      call set("-fcoarray")
 
+     call no("IMAGE_QUERY")
      call no("COARRAY_INIT")
      call no("COARRAY_LOCAL_ACCESS")
      call no("PUTGET")
@@ -46,6 +48,7 @@ subroutine write_flags
 #  elif __flang_major__ >= 24
      call set("-fcoarray")
 
+     call no("IMAGE_QUERY")
      call no("COARRAY_INIT")
      call no("COARRAY_LOCAL_ACCESS")
      call no("PUTGET")
@@ -61,6 +64,7 @@ subroutine write_flags
 #  else
      call set("--coarray=true")
      call set("--realloc-lhs-arrays")
+     call no("IMAGE_QUERY")
      call no("EVENT")
      call no("LOCK")
      call no("NOTIFY")
@@ -117,6 +121,10 @@ subroutine write_flags
      ! __NAG_COMPILER_BUILD contains build number
      !call set("-coarray=cosmp")     ! set in Makefile
      call set("-DTYPES_PRIF_COMPLIANT=0")
+
+     call no("FAILED_IMAGES_TEAM")  ! missing F2018 feature
+     call no("STOPPED_IMAGES_TEAM") ! missing F2018 feature
+     call no("IMAGE_STATUS_TEAM")   ! missing F2018 feature
 
      call no("NOTIFY") ! missing F2023 feature
 #  endif

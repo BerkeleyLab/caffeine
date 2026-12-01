@@ -19,6 +19,35 @@
 #define HAVE_SYNC_IMAGES HAVE_SYNC
 #endif
 
+#ifndef HAVE_IMAGE_QUERY
+#define HAVE_IMAGE_QUERY 1
+#endif
+! We silently assume/require 0-argument NUM_IMAGES and THIS_IMAGE
+#ifndef HAVE_THIS_IMAGE_TEAM
+#define HAVE_THIS_IMAGE_TEAM HAVE_TEAM
+#endif
+#ifndef HAVE_NUM_IMAGES_TEAM
+#define HAVE_NUM_IMAGES_TEAM HAVE_TEAM
+#endif
+#ifndef HAVE_IMAGE_STATUS
+#define HAVE_IMAGE_STATUS HAVE_IMAGE_QUERY
+#endif
+#ifndef HAVE_IMAGE_STATUS_TEAM
+#define HAVE_IMAGE_STATUS_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#endif
+#ifndef HAVE_FAILED_IMAGES
+#define HAVE_FAILED_IMAGES HAVE_IMAGE_QUERY
+#endif
+#ifndef HAVE_FAILED_IMAGES_TEAM
+#define HAVE_FAILED_IMAGES_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#endif
+#ifndef HAVE_STOPPED_IMAGES
+#define HAVE_STOPPED_IMAGES HAVE_IMAGE_QUERY
+#endif
+#ifndef HAVE_STOPPED_IMAGES_TEAM
+#define HAVE_STOPPED_IMAGES_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#endif
+
 #ifndef HAVE_COLLECTIVES
 #define HAVE_COLLECTIVES 1
 #endif
@@ -70,12 +99,6 @@
 #endif
 #ifndef HAVE_CHANGE_TEAM
 #define HAVE_CHANGE_TEAM HAVE_TEAM
-#endif
-#ifndef HAVE_THIS_IMAGE_TEAM
-#define HAVE_THIS_IMAGE_TEAM HAVE_TEAM
-#endif
-#ifndef HAVE_NUM_IMAGES_TEAM
-#define HAVE_NUM_IMAGES_TEAM HAVE_TEAM
 #endif
 
 #ifndef HAVE_COARRAY
@@ -454,6 +477,31 @@ program native_multi_image
     if (me /= peer) SYNC IMAGES([me, peer])
 #endif
 
+# if HAVE_IMAGE_STATUS
+    STATUS("Testing IMAGE_STATUS...")
+    CHECK_VALI(IMAGE_STATUS(1),0)
+    CHECK_VALI(IMAGE_STATUS(me),0)
+    CHECK_VALI(IMAGE_STATUS(ni),0)
+# endif
+
+# if HAVE_FAILED_IMAGES
+    STATUS("Testing FAILED_IMAGES...")
+    block
+      integer, allocatable :: aa(:)
+      aa = FAILED_IMAGES()
+      CHECK_VALI(SIZE(aa),0)
+    end block
+# endif
+
+# if HAVE_STOPPED_IMAGES
+    STATUS("Testing STOPPED_IMAGES...")
+    block
+      integer, allocatable :: aa(:)
+      aa = STOPPED_IMAGES()
+      CHECK_VALI(SIZE(aa),0)
+    end block
+# endif
+
 # if HAVE_CO_SUM
     STATUS("Testing CO_SUM...")
     i = me
@@ -609,6 +657,29 @@ program native_multi_image
         CHECK_VALI(TEAM_NUMBER(GET_TEAM()),team_id)
         CHECK_VALI(TEAM_NUMBER(TEAM=GET_TEAM(INITIAL_TEAM)),-1)
 #       endif
+#     endif
+#     if HAVE_IMAGE_STATUS_TEAM
+        CHECK_VALI(IMAGE_STATUS(1,subteam),0)
+        CHECK_VALI(IMAGE_STATUS(THIS_IMAGE(),TEAM=subteam),0)
+        CHECK_VALI(IMAGE_STATUS(NUM_IMAGES(),TEAM=subteam),0)
+#     endif
+#     if HAVE_FAILED_IMAGES_TEAM
+        block
+          integer, allocatable :: aa(:)
+          aa = FAILED_IMAGES()
+          CHECK_VALI(SIZE(aa),0)
+          aa = FAILED_IMAGES(subteam)
+          CHECK_VALI(SIZE(aa),0)
+        end block
+#     endif
+#     if HAVE_STOPPED_IMAGES_TEAM
+        block
+          integer, allocatable :: aa(:)
+          aa = STOPPED_IMAGES()
+          CHECK_VALI(SIZE(aa),0)
+          aa = STOPPED_IMAGES(subteam)
+          CHECK_VALI(SIZE(aa),0)
+        end block
 #     endif
 #    endif
     END TEAM
