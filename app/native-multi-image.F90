@@ -22,7 +22,7 @@
 #ifndef HAVE_IMAGE_QUERY
 #define HAVE_IMAGE_QUERY 1
 #endif
-! We silently assume/require 0-argument NUM_IMAGES and THIS_IMAGE
+! We silently assume/require support for NUM_IMAGES and THIS_IMAGE with no arguments
 #ifndef HAVE_THIS_IMAGE_TEAM
 #define HAVE_THIS_IMAGE_TEAM HAVE_TEAM
 #endif
@@ -33,19 +33,19 @@
 #define HAVE_IMAGE_STATUS HAVE_IMAGE_QUERY
 #endif
 #ifndef HAVE_IMAGE_STATUS_TEAM
-#define HAVE_IMAGE_STATUS_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#define HAVE_IMAGE_STATUS_TEAM ( HAVE_IMAGE_STATUS && HAVE_TEAM )
 #endif
 #ifndef HAVE_FAILED_IMAGES
 #define HAVE_FAILED_IMAGES HAVE_IMAGE_QUERY
 #endif
 #ifndef HAVE_FAILED_IMAGES_TEAM
-#define HAVE_FAILED_IMAGES_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#define HAVE_FAILED_IMAGES_TEAM ( HAVE_FAILED_IMAGES && HAVE_TEAM )
 #endif
 #ifndef HAVE_STOPPED_IMAGES
 #define HAVE_STOPPED_IMAGES HAVE_IMAGE_QUERY
 #endif
 #ifndef HAVE_STOPPED_IMAGES_TEAM
-#define HAVE_STOPPED_IMAGES_TEAM ( HAVE_IMAGE_QUERY && HAVE_TEAM )
+#define HAVE_STOPPED_IMAGES_TEAM ( HAVE_STOPPED_IMAGES && HAVE_TEAM )
 #endif
 
 #ifndef HAVE_COLLECTIVES
@@ -666,8 +666,6 @@ program native_multi_image
 #     if HAVE_FAILED_IMAGES_TEAM
         block
           integer, allocatable :: aa(:)
-          aa = FAILED_IMAGES()
-          CHECK_VALI(SIZE(aa),0)
           aa = FAILED_IMAGES(subteam)
           CHECK_VALI(SIZE(aa),0)
         end block
@@ -675,8 +673,6 @@ program native_multi_image
 #     if HAVE_STOPPED_IMAGES_TEAM
         block
           integer, allocatable :: aa(:)
-          aa = STOPPED_IMAGES()
-          CHECK_VALI(SIZE(aa),0)
           aa = STOPPED_IMAGES(subteam)
           CHECK_VALI(SIZE(aa),0)
         end block
