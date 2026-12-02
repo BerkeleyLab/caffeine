@@ -868,6 +868,10 @@ program native_multi_image
 # if HAVE_EVENT_POST_WAIT_ARRAY
     STATUS("Testing event post / event wait (allocatable array)...")
     allocate(test_event_arr(4)[*])
+#   ifdef _CRAYFTN
+      ! workaround an initialization race seen on CCE 21
+      sync all
+#   endif
     if (THIS_IMAGE() == 1) then
       do i = 1, size(test_event_arr)
         event post (test_event_arr(i))
