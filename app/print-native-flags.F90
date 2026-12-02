@@ -26,35 +26,29 @@ subroutine write_flags
      call set("-fcoarray")
 
      call no("COARRAY")
+     call no("IMAGE_QUERY")
 
      ! issue #205953
      call no("NUM_IMAGES_TEAM")
      call no("THIS_IMAGE_TEAM")
      call no("TEAM_NUMBER_TEAM")
 
-     call yes("EVENT_TYPE")
-     call yes("LOCK_TYPE")
-     call yes("NOTIFY_TYPE")
-
-     call set("-DIGNORE_FAILURES=8") ! type checks for event, notify, lock, team
+     call set("-DIGNORE_FAILURES=2") ! type checks for team
 #  elif __flang_major__ == 23
      call set("-fcoarray")
 
+     call no("IMAGE_QUERY")
      call no("COARRAY_INIT")
      call no("COARRAY_LOCAL_ACCESS")
      call no("PUTGET")
 
      call no("EVENT")
-     call  yes("EVENT_TYPE")
      call no("LOCK")
-     call  yes("LOCK_TYPE")
      call no("NOTIFY")
-     call  yes("NOTIFY_TYPE")
-
-     call set("-DIGNORE_FAILURES=6") ! type checks for event, notify, lock
 #  elif __flang_major__ >= 24
      call set("-fcoarray")
 
+     call no("IMAGE_QUERY")
      call no("COARRAY_INIT")
      call no("COARRAY_LOCAL_ACCESS")
      call no("PUTGET")
@@ -62,11 +56,7 @@ subroutine write_flags
      call yes("EVENT")
      call  no("EVENT_QUERY")
      call no("LOCK")
-     call  yes("LOCK_TYPE")
      call no("NOTIFY")
-     call  yes("NOTIFY_TYPE")
-
-     call set("-DIGNORE_FAILURES=4") ! type checks for notify, lock
 #  endif
 #elif __LFORTRAN__
 #  if   __LFORTRAN_MAJOR__ == 0 && __LFORTRAN_MINOR__ <= 63
@@ -74,6 +64,7 @@ subroutine write_flags
 #  else
      call set("--coarray=true")
      call set("--realloc-lhs-arrays")
+     call no("IMAGE_QUERY")
      call no("EVENT")
      call no("LOCK")
      call no("NOTIFY")
@@ -130,6 +121,10 @@ subroutine write_flags
      ! __NAG_COMPILER_BUILD contains build number
      !call set("-coarray=cosmp")     ! set in Makefile
      call set("-DTYPES_PRIF_COMPLIANT=0")
+
+     call no("FAILED_IMAGES_TEAM")  ! missing F2018 feature
+     call no("STOPPED_IMAGES_TEAM") ! missing F2018 feature
+     call no("IMAGE_STATUS_TEAM")   ! missing F2018 feature
 
      call no("NOTIFY") ! missing F2023 feature
 #  endif
