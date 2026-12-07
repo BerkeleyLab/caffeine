@@ -49,12 +49,9 @@ subroutine write_flags
      call set("-fcoarray")
 
      call no("IMAGE_QUERY")
-     call no("COARRAY_INIT")
-     call no("COARRAY_LOCAL_ACCESS")
+     call no("MODULE_COARRAY_INIT")
      call no("PUTGET")
 
-     call yes("EVENT")
-     call  no("EVENT_QUERY")
      call no("LOCK")
      call no("NOTIFY")
 #  endif

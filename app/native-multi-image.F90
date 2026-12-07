@@ -128,6 +128,9 @@
 #ifndef HAVE_COARRAY_INIT
 #define HAVE_COARRAY_INIT HAVE_COARRAY
 #endif
+#ifndef HAVE_MODULE_COARRAY_INIT
+#define HAVE_MODULE_COARRAY_INIT HAVE_COARRAY_INIT
+#endif
 #ifndef HAVE_COARRAY_LOCAL_ACCESS
 #define HAVE_COARRAY_LOCAL_ACCESS HAVE_COARRAY
 #endif
@@ -250,6 +253,11 @@
 #else
 #  define COARRAY_INT_INIT
 #endif
+#if HAVE_MODULE_COARRAY_INIT
+#  define MODULE_COARRAY_INT_INIT = COARRAY_INT_INIT_VALUE
+#else
+#  define MODULE_COARRAY_INT_INIT
+#endif
 
 module helpers
   USE, INTRINSIC :: ISO_FORTRAN_ENV
@@ -340,9 +348,9 @@ module coarrays
   implicit none
   
 # if HAVE_MODULE_COARRAY
-  integer :: msc_int_1[*]          COARRAY_INT_INIT
-  integer :: msc_int_2[2,*]        COARRAY_INT_INIT
-  integer :: msc_int_3[2:3,4:5,*]  COARRAY_INT_INIT
+  integer :: msc_int_1[*]          MODULE_COARRAY_INT_INIT
+  integer :: msc_int_2[2,*]        MODULE_COARRAY_INT_INIT
+  integer :: msc_int_3[2:3,4:5,*]  MODULE_COARRAY_INT_INIT
 # endif
 
   public
@@ -358,7 +366,7 @@ module coarrays
       once = .false.
       if (THIS_IMAGE() == 1) write(*,'(A)') "Testing module SAVE coarrays..."
 #    if HAVE_COARRAY_LOCAL_ACCESS
-#     if HAVE_COARRAY_INIT
+#     if HAVE_MODULE_COARRAY_INIT
         CHECK_VALI(msc_int_1, COARRAY_INT_INIT_VALUE)
         CHECK_VALI(msc_int_2, COARRAY_INT_INIT_VALUE)
         CHECK_VALI(msc_int_3, COARRAY_INT_INIT_VALUE)
