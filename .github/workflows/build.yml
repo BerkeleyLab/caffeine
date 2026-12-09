@@ -709,6 +709,11 @@ jobs:
       run: |
         rm -Rf build install/lib/libcaffeine* install/lib/pkgconfig/caffeine*
         (set +x ; for var in ${{ env.INSTALL_VARS }} ; do eval echo "$var=\$$var"; done)
+        # test --deps-only
+        ./install.sh ${CONFIGURE_ARGS} ${NETWORK_ARG} --deps-only \
+                     ${{ inputs.install_args }} 2>&1 | tee output
+            test ${PIPESTATUS[0]} = 0 && grep -q "actually install" output
+        # test --enable-threads
         ./install.sh ${CONFIGURE_ARGS} ${NETWORK_ARG} --enable-threads \
                      ${{ inputs.install_args }} ${{ env.INSTALL_FILTER }}
         ./run-fpm.sh test --verbose -- ${{ inputs.julienne_args }}
