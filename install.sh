@@ -626,7 +626,7 @@ fi
 # subsumed by the parallel callbacks, and we don't want native calls to
 # this_image() on compilers that might not support it through PRIF.
 # We do rename the assert module to reduce the chance of name conflicts:
-FFLAGS_lib+=" -Dassert_m=caf_caffiene_assert_m"
+FFLAGS_lib+=" -Dassert_m=caf_caffeine_assert_m"
 # enable Julienne's multi-image support with PRIF callbacks provided by julienne-driver
 FFLAGS_lib+=" -DHAVE_MULTI_IMAGE_SUPPORT -DJULIENNE_PARALLEL_CALLBACKS"
 
@@ -1021,7 +1021,7 @@ if [[ -n $USE_FPM ]] ; then
 else # Using CMake instead of FPM to build
 
   # CMake botches module name analysis unless we match the name in the source file:
-  ASSERT_SRC="$ASSERT_DIR/src/caf_caffiene_assert_m.F90"
+  ASSERT_SRC="$ASSERT_DIR/src/caf_caffeine_assert_m.F90"
   $FC $FFLAGS_lib $FFLAGS -I$ASSERT_DIR/include -E $ASSERT_DIR/src/assert_m.F90 > $ASSERT_SRC
 
   # Generate CMakeLists.txt
