@@ -761,6 +761,30 @@ if [[ $compiler_version =~ 'LFortran' ]]; then
   done
 fi
 
+# ---------------------------------------------------------------
+# Pre-fetch dependencies, with retries for resilience to transient network failures
+# This is required for CMake build, and optional but recommended for FPM
+
+ASSERT_DIR=$DEPENDENCIES_DIR/assert
+JULIENNE_DIR=$DEPENDENCIES_DIR/julienne
+
+PREFETCH_DEPS=${PREFETCH_DEPS:-true}
+[[ -z $USE_FPM && -z $DEPS_ONLY ]] && PREFETCH_DEPS=true
+
+if [[ $PREFETCH_DEPS == "true" ]] ; then
+  # Git commands assume git version 1.7.7 (2011-09) or later
+  mkdir -p $ASSERT_DIR
+  if ! [[ -r $ASSERT_DIR/fpm.toml ]] ; then
+    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $ASSERT_VERSION $ASSERT_GIT $ASSERT_DIR
+    ( cd $ASSERT_DIR && $GIT log -n 1 --oneline )
+  fi
+  if [[ -n $USE_FPM ]] && ! [[ -r $JULIENNE_DIR/fpm.toml ]] ; then
+    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $JULIENNE_VERSION $JULIENNE_GIT $JULIENNE_DIR
+    ( cd $JULIENNE_DIR && $GIT log -n 1 --oneline )
+  fi
+fi
+
+# ---------------------------------------------------------------
 if [[ -n $DEPS_ONLY ]] ; then
   cat << EOF
 
@@ -773,6 +797,7 @@ Toolchain required dependencies:
   FC=$FC
   CC=$CC
   MAKE=$MAKE
+  PKG_CONFIG=$PKG_CONFIG
 
 Toolchain optional dependencies:
   CXX=$CXX
@@ -983,29 +1008,6 @@ error_handler() {
 }
 
 trap 'error_handler $LINENO' ERR
-
-# ---------------------------------------------------------------
-# Pre-fetch dependencies, with retries for resilience to transient network failures
-# This is required for CMake, and optional but recommended for FPM
-
-ASSERT_DIR=$DEPENDENCIES_DIR/assert
-JULIENNE_DIR=$DEPENDENCIES_DIR/julienne
-
-PREFETCH_DEPS=${PREFETCH_DEPS:-true}
-[[ -z $USE_FPM ]] && PREFETCH_DEPS=true
-
-if [[ $PREFETCH_DEPS == "true" ]] ; then
-  # Git commands assume git version 1.7.7 (2011-09) or later
-  mkdir -p $ASSERT_DIR
-  if ! [[ -r $ASSERT_DIR/fpm.toml ]] ; then
-    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $ASSERT_VERSION $ASSERT_GIT $ASSERT_DIR
-    ( cd $ASSERT_DIR && $GIT log -n 1 --oneline )
-  fi
-  if [[ -n $USE_FPM ]] && ! [[ -r $JULIENNE_DIR/fpm.toml ]] ; then
-    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $JULIENNE_VERSION $JULIENNE_GIT $JULIENNE_DIR
-    ( cd $JULIENNE_DIR && $GIT log -n 1 --oneline )
-  fi
-fi
 
 # ---------------------------------------------------------------
 # Caffeine build
