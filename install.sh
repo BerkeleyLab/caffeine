@@ -30,6 +30,7 @@ Options:
  --enable-cmake or --disable-fpm 
                     Build Caffeine library using CMake instead of FPM (the default).
  --without-cxx      Disable optional use of the C++ compiler
+ --deps-only        Stop after find/install of dependencies, don't install Caffeine.
 
 All unrecognized arguments will be passed to GASNet's configure.
 
@@ -65,6 +66,7 @@ VERBOSE=
 YES=false
 USE_FPM=true
 SPACK=
+DEPS_ONLY=
 MAKE_J="-j 8"
 APPEND_CFLAGS="${CPPFLAGS:-} ${CFLAGS:-}"
 APPEND_CFLAGS_lib=
@@ -211,6 +213,9 @@ while [ "$1" != "" ]; do
             ;;
         -y | --yes)
             YES="true"
+            ;;
+        --deps-only)
+            DEPS_ONLY="true"
             ;;
         --enable-threads)  GASNET_THREADMODE=par ;;
         --disable-threads) GASNET_THREADMODE=seq ;;
@@ -754,6 +759,29 @@ if [[ $compiler_version =~ 'LFortran' ]]; then
     eval $var="\${$var%% }" # strip the space we added
     eval $var="\${$var## }" # strip the space we added
   done
+fi
+
+if [[ -n $DEPS_ONLY ]] ; then
+  cat << EOF
+
+Caffeine system dependencies have all been located or installed.
+
+GASNet is installed in: 
+  PKG_CONFIG_PATH=$GASNET_LIBDIR/pkgconfig
+
+Toolchain required dependencies:
+  FC=$FC
+  CC=$CC
+  MAKE=$MAKE
+
+Toolchain optional dependencies:
+  CXX=$CXX
+  FPM=$FPM
+  CMAKE=$CMAKE
+
+To actually install Caffeine, run install.sh again without --deps-only.
+EOF
+  exit 0
 fi
 
 # ---------------------------------------------------------------
