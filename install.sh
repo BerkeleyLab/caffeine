@@ -30,6 +30,7 @@ Options:
  --enable-cmake or --disable-fpm 
                     Build Caffeine library using CMake instead of FPM (the default).
  --without-cxx      Disable optional use of the C++ compiler
+ --deps-only        Stop after find/install of dependencies, don't install Caffeine.
 
 All unrecognized arguments will be passed to GASNet's configure.
 
@@ -65,6 +66,7 @@ VERBOSE=
 YES=false
 USE_FPM=true
 SPACK=
+DEPS_ONLY=
 MAKE_J="-j 8"
 APPEND_CFLAGS="${CPPFLAGS:-} ${CFLAGS:-}"
 APPEND_CFLAGS_lib=
@@ -211,6 +213,9 @@ while [ "$1" != "" ]; do
             ;;
         -y | --yes)
             YES="true"
+            ;;
+        --deps-only)
+            DEPS_ONLY="true"
             ;;
         --enable-threads)  GASNET_THREADMODE=par ;;
         --disable-threads) GASNET_THREADMODE=seq ;;
@@ -621,7 +626,7 @@ fi
 # subsumed by the parallel callbacks, and we don't want native calls to
 # this_image() on compilers that might not support it through PRIF.
 # We do rename the assert module to reduce the chance of name conflicts:
-FFLAGS_lib+=" -Dassert_m=caf_caffiene_assert_m"
+FFLAGS_lib+=" -Dassert_m=caf_caffeine_assert_m"
 # enable Julienne's multi-image support with PRIF callbacks provided by julienne-driver
 FFLAGS_lib+=" -DHAVE_MULTI_IMAGE_SUPPORT -DJULIENNE_PARALLEL_CALLBACKS"
 
@@ -754,6 +759,54 @@ if [[ $compiler_version =~ 'LFortran' ]]; then
     eval $var="\${$var%% }" # strip the space we added
     eval $var="\${$var## }" # strip the space we added
   done
+fi
+
+# ---------------------------------------------------------------
+# Pre-fetch dependencies, with retries for resilience to transient network failures
+# This is required for CMake build, and optional but recommended for FPM
+
+ASSERT_DIR=$DEPENDENCIES_DIR/assert
+JULIENNE_DIR=$DEPENDENCIES_DIR/julienne
+
+PREFETCH_DEPS=${PREFETCH_DEPS:-true}
+[[ -z $USE_FPM && -z $DEPS_ONLY ]] && PREFETCH_DEPS=true
+
+if [[ $PREFETCH_DEPS == "true" ]] ; then
+  # Git commands assume git version 1.7.7 (2011-09) or later
+  mkdir -p $ASSERT_DIR
+  if ! [[ -r $ASSERT_DIR/fpm.toml ]] ; then
+    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $ASSERT_VERSION $ASSERT_GIT $ASSERT_DIR
+    ( cd $ASSERT_DIR && $GIT log -n 1 --oneline )
+  fi
+  if [[ -n $USE_FPM ]] && ! [[ -r $JULIENNE_DIR/fpm.toml ]] ; then
+    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $JULIENNE_VERSION $JULIENNE_GIT $JULIENNE_DIR
+    ( cd $JULIENNE_DIR && $GIT log -n 1 --oneline )
+  fi
+fi
+
+# ---------------------------------------------------------------
+if [[ -n $DEPS_ONLY ]] ; then
+  cat << EOF
+
+Caffeine system dependencies have all been located or installed.
+
+GASNet is installed in: 
+  PKG_CONFIG_PATH=$GASNET_LIBDIR/pkgconfig
+
+Toolchain required dependencies:
+  FC=$FC
+  CC=$CC
+  MAKE=$MAKE
+  PKG_CONFIG=$PKG_CONFIG
+
+Toolchain optional dependencies:
+  CXX=$CXX
+  FPM=$FPM
+  CMAKE=$CMAKE
+
+To actually install Caffeine, run install.sh again without --deps-only.
+EOF
+  exit 0
 fi
 
 # ---------------------------------------------------------------
@@ -957,29 +1010,6 @@ error_handler() {
 trap 'error_handler $LINENO' ERR
 
 # ---------------------------------------------------------------
-# Pre-fetch dependencies, with retries for resilience to transient network failures
-# This is required for CMake, and optional but recommended for FPM
-
-ASSERT_DIR=$DEPENDENCIES_DIR/assert
-JULIENNE_DIR=$DEPENDENCIES_DIR/julienne
-
-PREFETCH_DEPS=${PREFETCH_DEPS:-true}
-[[ -z $USE_FPM ]] && PREFETCH_DEPS=true
-
-if [[ $PREFETCH_DEPS == "true" ]] ; then
-  # Git commands assume git version 1.7.7 (2011-09) or later
-  mkdir -p $ASSERT_DIR
-  if ! [[ -r $ASSERT_DIR/fpm.toml ]] ; then
-    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $ASSERT_VERSION $ASSERT_GIT $ASSERT_DIR
-    ( cd $ASSERT_DIR && $GIT log -n 1 --oneline )
-  fi
-  if [[ -n $USE_FPM ]] && ! [[ -r $JULIENNE_DIR/fpm.toml ]] ; then
-    retry $GIT clone -c advice.detachedHead=false --depth 1 --branch $JULIENNE_VERSION $JULIENNE_GIT $JULIENNE_DIR
-    ( cd $JULIENNE_DIR && $GIT log -n 1 --oneline )
-  fi
-fi
-
-# ---------------------------------------------------------------
 # Caffeine build
 
 LIBCAFFEINE_DST=libcaffeine-$GASNET_CONDUIT-$GASNET_THREADMODE.a
@@ -993,7 +1023,7 @@ if [[ -n $USE_FPM ]] ; then
 else # Using CMake instead of FPM to build
 
   # CMake botches module name analysis unless we match the name in the source file:
-  ASSERT_SRC="$ASSERT_DIR/src/caf_caffiene_assert_m.F90"
+  ASSERT_SRC="$ASSERT_DIR/src/caf_caffeine_assert_m.F90"
   $FC $FFLAGS_lib $FFLAGS -I$ASSERT_DIR/include -E $ASSERT_DIR/src/assert_m.F90 > $ASSERT_SRC
 
   # Generate CMakeLists.txt
