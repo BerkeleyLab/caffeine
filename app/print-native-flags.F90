@@ -104,7 +104,6 @@ subroutine write_flags
 
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
-     call no("THIS_IMAGE_COARRAY")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    end if
 #  endif
