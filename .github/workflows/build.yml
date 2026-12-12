@@ -55,7 +55,7 @@ jobs:
         id: vars
         run: |
           echo "BREW_FLANG_VERSION=23" >> $GITHUB_OUTPUT
-          echo "BREW_LFORTRAN_VERSION=0.69" >> $GITHUB_OUTPUT
+          echo "BREW_LFORTRAN_VERSION=0.70" >> $GITHUB_OUTPUT
 
   build:
     name: ${{ matrix.compiler }}-${{ matrix.version || ( matrix.compiler == 'flang' && needs.setup.outputs.BREW_FLANG_VERSION ) || ( matrix.compiler == 'lfortran' && needs.setup.outputs.BREW_LFORTRAN_VERSION ) || 'unknown' }} ${{ ( matrix.network != 'smp' && matrix.network ) || '' }} (${{ matrix.os }}) ${{ matrix.label }}
@@ -171,18 +171,13 @@ jobs:
 
           - os: ubuntu-22.04
             compiler: lfortran
+            version: 0.70
+            container: ghcr.io/lfortran/lfortran:v0.70.0
+
+          - os: ubuntu-22.04
+            compiler: lfortran
             version: 0.69
             container: ghcr.io/lfortran/lfortran:v0.69.0
-
-          - os: ubuntu-22.04
-            compiler: lfortran
-            version: 0.68
-            container: ghcr.io/lfortran/lfortran:v0.68.0
-
-          - os: ubuntu-22.04
-            compiler: lfortran
-            version: 0.67
-            container: ghcr.io/lfortran/lfortran:v0.67.0
 
           - os: ubuntu-22.04
             compiler: lfortran
