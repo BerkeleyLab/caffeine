@@ -192,7 +192,7 @@ contains
             call prif_deallocate_coarray(coarrays(7))
             CHECK_COUNT(3)
 
-            call prif_form_team(team_number = int(me,c_int64_t), team = team_self)
+            call prif_form_team(team_number = int(me,c_int64_t), team = team_self, new_index = 1)
             x = 0 ! clear outputs
             call prif_num_images_with_team(team=team_self, num_images=x)
             ALSO2(x .equalsExpected. 1, "prif_num_images works with team_self")
