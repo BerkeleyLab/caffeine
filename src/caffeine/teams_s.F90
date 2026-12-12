@@ -108,6 +108,15 @@ contains
       team%info%team_number = team_number
       team%info%this_image = caf_this_image(team%info%gex_team)
       team%info%num_images = caf_num_images(team%info%gex_team)
+
+      if (present(new_index)) then
+        if (new_index < 1 .or. new_index > team%info%num_images) then
+          call prif_error_stop(.false._c_bool, stop_code_char="NEW_INDEX= specifier to FORM TEAM is out-of-range")
+        end if
+        if (new_index /= team%info%this_image) then
+          call prif_error_stop(.false._c_bool, stop_code_char="NEW_INDEX= specifiers to FORM TEAM are not unique")
+        end if
+      end if
     end block
 
     call_assert(team_check(team))
