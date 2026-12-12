@@ -105,8 +105,6 @@ subroutine write_flags
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    else 
      ! LFortran git snapshot or newer, assume latest we know about
-     call no("TEAM_NUMBER")
-
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")

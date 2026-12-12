@@ -47,9 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs: 
       # The LLVM Flang version on Homebrew : https://formulae.brew.sh/formula/flang
-      BREW_FLANG_VERSION: ${{ steps.vars.outputs.BREW_FLANG_VERSION }}
+      BREW_FLANG_VERSION: "${{ steps.vars.outputs.BREW_FLANG_VERSION }}"
       # The LFortran version on Homebrew: https://github.com/fortran-lang/homebrew-fortran
-      BREW_LFORTRAN_VERSION: ${{ steps.vars.outputs.BREW_LFORTRAN_VERSION }}
+      BREW_LFORTRAN_VERSION: "${{ steps.vars.outputs.BREW_LFORTRAN_VERSION }}"
     steps:
       - name: Set default configuration variables
         id: vars
@@ -171,7 +171,7 @@ jobs:
 
           - os: ubuntu-22.04
             compiler: lfortran
-            version: 0.70
+            version: "0.70"
             container: ghcr.io/lfortran/lfortran:v0.70.0
 
           - os: ubuntu-22.04
