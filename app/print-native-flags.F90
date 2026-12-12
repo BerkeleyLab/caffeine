@@ -106,7 +106,6 @@ subroutine write_flags
    else 
      ! LFortran git snapshot or newer, assume latest we know about
      call no("ALLOC_COARRAY_CLEANUP")
-     call no("IMAGE_INDEX")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    end if
 #  endif
