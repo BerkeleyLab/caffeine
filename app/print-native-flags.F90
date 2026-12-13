@@ -85,10 +85,7 @@ subroutine write_flags
      call no("IMAGE_INDEX")
      call no("THIS_IMAGE_COARRAY")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
-#    else
-   if (INDEX(COMPILER_VERSION(), 'version 0.6') /= 0 .and. &
-       INDEX(COMPILER_VERSION(), '-g') == 0) then 
-     ! LFortran release 0.66 .. 0.68
+#    elif  __LFORTRAN_MAJOR__ == 0 && (__LFORTRAN_MINOR__ >= 66 && __LFORTRAN_MINOR__ <= 69)
      call no("GET_TEAM")
      call no("NUM_IMAGES_TEAM")
      call no("THIS_IMAGE_TEAM")
@@ -98,12 +95,16 @@ subroutine write_flags
      call no("IMAGE_INDEX")
      call no("THIS_IMAGE_COARRAY")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
-   else 
-     ! LFortran git snapshot or newer, assume latest we know about
+#    else
+   if (INDEX(COMPILER_VERSION(), '-g') == 0) then 
+     ! LFortran release 0.70
      call no("TEAM_NUMBER")
 
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
+     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+   else 
+     ! LFortran git snapshot or newer, assume latest we know about
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    end if
 #  endif
