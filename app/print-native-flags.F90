@@ -105,7 +105,6 @@ subroutine write_flags
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    else 
      ! LFortran git snapshot or newer, assume latest we know about
-     call no("ALLOC_COARRAY_CLEANUP")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    end if
 #  endif
