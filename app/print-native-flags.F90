@@ -95,13 +95,16 @@ subroutine write_flags
      call no("IMAGE_INDEX")
      call no("THIS_IMAGE_COARRAY")
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
-#    else
-   if (INDEX(COMPILER_VERSION(), '-g') == 0) then 
-     ! LFortran release 0.70
+#    elif  __LFORTRAN_MAJOR__ == 0 && __LFORTRAN_MINOR__ == 70 && __LFORTRAN_PATCHLEVEL__ == 0
+     ! LFortran release 0.70.0
      call no("TEAM_NUMBER")
 
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
+     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+#    else
+   if (INDEX(COMPILER_VERSION(), '-g') == 0) then 
+     ! LFortran release 0.70.1
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
    else 
      ! LFortran git snapshot or newer, assume latest we know about
