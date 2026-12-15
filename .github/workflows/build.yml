@@ -55,7 +55,7 @@ jobs:
         id: vars
         run: |
           echo "BREW_FLANG_VERSION=23" >> $GITHUB_OUTPUT
-          echo "BREW_LFORTRAN_VERSION=0.70" >> $GITHUB_OUTPUT
+          echo "BREW_LFORTRAN_VERSION=0.70.1" >> $GITHUB_OUTPUT
 
   build:
     name: ${{ matrix.compiler }}-${{ matrix.version || ( matrix.compiler == 'flang' && needs.setup.outputs.BREW_FLANG_VERSION ) || ( matrix.compiler == 'lfortran' && needs.setup.outputs.BREW_LFORTRAN_VERSION ) || 'unknown' }} ${{ ( matrix.network != 'smp' && matrix.network ) || '' }} (${{ matrix.os }}) ${{ matrix.label }}
@@ -171,6 +171,11 @@ jobs:
 
           - os: ubuntu-22.04
             compiler: lfortran
+            version: "0.70.1"
+            container: ghcr.io/lfortran/lfortran:v0.70.1
+
+          - os: ubuntu-22.04
+            compiler: lfortran
             version: "0.70"
             container: ghcr.io/lfortran/lfortran:v0.70.0
 
@@ -211,7 +216,7 @@ jobs:
             compiler: lfortran
             label: OPT
             CONFIGURE_ARGS: --disable-debug
-            container: ghcr.io/lfortran/lfortran:v${{ needs.setup.outputs.BREW_LFORTRAN_VERSION }}.0
+            container: ghcr.io/lfortran/lfortran:v${{ needs.setup.outputs.BREW_LFORTRAN_VERSION }}
 
         # --- PRIF-old coverage ---
         #  - os: ubuntu-24.04
@@ -243,7 +248,7 @@ jobs:
           - os: ubuntu-22.04
             compiler: lfortran
             network: udp
-            container: ghcr.io/lfortran/lfortran:v${{ needs.setup.outputs.BREW_LFORTRAN_VERSION }}.0
+            container: ghcr.io/lfortran/lfortran:v${{ needs.setup.outputs.BREW_LFORTRAN_VERSION }}
 
           # No Homebrew bottle for Intel, use MacPorts instead
           - os: macos-15-intel
