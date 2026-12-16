@@ -42,7 +42,7 @@ and [LFortran](https://github.com/lfortran/lfortran), currently
 lack complete support for multi-image parallel execution. These features are a mandatory
 part of Fortran, and thus are an important part of reaching full compliance with
 the 2008, 2018, or 2023 revisions of the Fortran standard.
-The LLVM Flang 22 release adds experimental support for a 
+Starting in release 22, the LLVM Flang compiler adds experimental support for a
 [meaningful subset](https://flang.llvm.org/docs/FortranStandardsSupport.html#fortran-2018)
 of multi-image Fortran features using PRIF and Caffeine. 
 For more details, see [LLVM-HPC2025 paper](#Additional-Publications) below.
@@ -269,9 +269,9 @@ Paper: <https://doi.org/10.25344/S4N017>
 ### PRIF Specification:
 
 PRIF Committee.    
-"[**Parallel Runtime Interface for Fortran (PRIF) Specification, Revision 0.8**](https://github.com/BerkeleyLab/caffeine/wiki/pubs/PRIF_0.8.pdf)",     
-Lawrence Berkeley National Laboratory Technical Report (LBNL-2001760), May 2026.    
-<https://doi.org/10.25344/S4Z88F>
+"[**Parallel Runtime Interface for Fortran (PRIF) Specification, Revision 0.9**](https://github.com/BerkeleyLab/caffeine/wiki/pubs/PRIF_0.9.pdf)",     
+Lawrence Berkeley National Laboratory Technical Report (LBNL-2001783), Dec 2026.    
+<https://doi.org/10.25344/S4PS37>
 
 ### Additional Publications:
 
