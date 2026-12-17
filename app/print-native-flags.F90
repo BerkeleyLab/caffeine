@@ -22,11 +22,15 @@ program print_native_flags
 contains
 subroutine write_flags
 #if __flang__
-#  if __flang_major__ == 22
-     call set("-fcoarray")
+# if __flang_major__ <= 21
+   ! no multi-image support before 22
+# else
+   call set("-fcoarray")
 
+   call no("IMAGE_QUERY")
+   call no("CHANGE_TEAM_ASSOC")
+#  if __flang_major__ == 22
      call no("COARRAY")
-     call no("IMAGE_QUERY")
 
      ! issue #205953
      call no("NUM_IMAGES_TEAM")
@@ -35,9 +39,6 @@ subroutine write_flags
 
      call set("-DIGNORE_FAILURES=2") ! type checks for team
 #  elif __flang_major__ == 23
-     call set("-fcoarray")
-
-     call no("IMAGE_QUERY")
      call no("COARRAY_INIT")
      call no("COARRAY_LOCAL_ACCESS")
      call no("PUTGET")
@@ -46,15 +47,13 @@ subroutine write_flags
      call no("LOCK")
      call no("NOTIFY")
 #  elif __flang_major__ >= 24
-     call set("-fcoarray")
-
-     call no("IMAGE_QUERY")
      call no("MODULE_COARRAY_INIT")
      call no("PUTGET")
 
      call no("LOCK")
      call no("NOTIFY")
 #  endif
+# endif
 #elif __LFORTRAN__
 #  if   __LFORTRAN_MAJOR__ == 0 && __LFORTRAN_MINOR__ <= 63
    ! no multi-image support before 0.64.0
@@ -62,6 +61,7 @@ subroutine write_flags
      call set("--coarray=true")
      call set("--realloc-lhs-arrays")
      call no("IMAGE_QUERY")
+     call no("CHANGE_TEAM_ASSOC")
      call no("EVENT")
      call no("LOCK")
      call no("NOTIFY")
@@ -109,6 +109,7 @@ subroutine write_flags
    else 
      ! LFortran git snapshot or newer, assume latest we know about
      call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+     call yes("CHANGE_TEAM_ASSOC")
    end if
 #  endif
 #  endif
@@ -136,6 +137,7 @@ subroutine write_flags
      call no("NUM_IMAGES_TEAM")         ! https://gcc.gnu.org/bugzilla/show_bug.cgi?id=126781 
      call no("CO_MIN") ! https://gcc.gnu.org/bugzilla/show_bug.cgi?id=126776
      call no("CO_MAX") ! CO_MIN/CO_MAX(character) runtime crash
+     call no("CHANGE_TEAM_ASSOC") ! runtime crash
 #  endif
 #elif _CRAYFTN
    if (.not. stand_alone) return
