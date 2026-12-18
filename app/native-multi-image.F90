@@ -100,6 +100,9 @@
 #ifndef HAVE_CHANGE_TEAM
 #define HAVE_CHANGE_TEAM HAVE_TEAM
 #endif
+#ifndef HAVE_CHANGE_TEAM_ASSOC
+#define HAVE_CHANGE_TEAM_ASSOC HAVE_CHANGE_TEAM
+#endif
 
 #ifndef HAVE_COARRAY
 #define HAVE_COARRAY 1
@@ -636,7 +639,16 @@ program native_multi_image
 # endif
 # if HAVE_CHANGE_TEAM
     STATUS("Testing CHANGE TEAM...")
-    CHANGE TEAM(subteam)
+    CHANGE TEAM(subteam &
+#    if HAVE_CHANGE_TEAM_ASSOC
+#      if HAVE_MAIN_COARRAY
+         , assoc_int[*] => sca_int_2 &
+#      endif
+#      if HAVE_MAIN_COARRAY_ARRAY
+         , assoc_int100[3,*] => sca_int100_1 &
+#      endif
+#    endif
+    )
       write(*,'(I3,A,I3,A,I3,A,I3)') me, ': Inside CHANGE TEAM construct: ', THIS_IMAGE(), ' of ', NUM_IMAGES(), ' in team number ', team_id
 #    if !(__flang_major__ == 22 && __flang_minor__ == 1 && __flang_patchlevel__ < 3) /* avoid llvm #171048 */
       CHECK_ASSERT(THIS_IMAGE() >= 1)
