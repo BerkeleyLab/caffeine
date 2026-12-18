@@ -1,0 +1,237 @@
+#!/bin/bash
+#set -x
+set -e
+
+PKG_CONFIG=${PKG_CONFIG:-pkg-config}
+
+#--------------------------------------------------------------------
+# Helper functions
+
+function error {
+  echo "caf: error:" "$@" >&2
+  exit 1
+}
+
+doverbose=0
+function verbose {
+  if [[ $doverbose == 1 ]]; then
+    echo "caf:" "$@" >&2
+  fi
+}
+
+# expand to the absolute path of $1 with all symlinks and non-canonical elements removed
+realpath() {
+    set +x
+    if [ -z "$1" ]; then
+        echo "ERROR: expected a non-empty pathname" >&2
+        return 1
+    fi
+
+    perl -e '
+        use Cwd "abs_path";
+        my $abs = abs_path($ARGV[0]);
+        if (defined $abs) {
+            print "$abs\n";
+        } else {
+            print "ERROR: $ARGV[0] does not exist";
+            exit 1;
+        }
+    ' "$1"
+}
+
+function set_caf_var {
+  local var="$1"
+  local val="$2"
+  if [[ ${BASH_VERSINFO[0]} -ge 4 ]] ; then
+    # use case modification operators when avail, for efficiency
+    var="${var^^}"
+    val="${val,,}"
+  else # legacy bash (eg macOS), fork additional processes
+    var=`echo "$var" | awk '{ print toupper($0) }'`
+    val=`echo "$val" | awk '{ print tolower($0) }'`
+  fi
+  eval $var='$val'
+}
+
+#--------------------------------------------------------------------
+# Parse command line
+
+dolink=1
+doversion=
+doinfo=
+dohelp=
+shopt -u nocasematch # ensure case-sensitive match below
+shopt -s extglob # enable extended regexp below
+for ((i = 1 ; i <= $# ; i++)); do
+  arg="${@:i:1}"
+  case $arg in
+    # wrapper-specific arguments
+    +(-)network=*|+(-)threadmode=*)
+      var="${arg%%=*}"
+      var="${var##+(-)}"
+      val="${arg#*=}"
+      eval set_caf_var CAF_"$var" "$val"
+      # swallow current arg
+      set -- "${@:1:i-1}" "${@:i+1}"
+      i=$((i-1))
+    ;;
+    +(-)network|+(-)threadmode)
+      var="${arg##+(-)}"
+      val="${@:i+1:1}"
+      eval set_caf_var CAF_"$var" "$val"
+      # swallow current and next arg
+      set -- "${@:1:i-1}" "${@:i+2}"
+      i=$((i-1))
+    ;;
+
+    -Wf,*) # -Wf,anything : anything is passed-thru uninterpreted
+      val="${arg#*,}"
+      set -- "${@:1:i-1}" "$val" "${@:i+1}"
+    ;;
+
+    # recognized pass-thru arguments
+    -E|-c|-S) dolink='' ;;
+    -M|-MM) dolink='' ;; # gcc: these imply no compilation or linking (-MD/-MMD deliberately omitted)
+    -v|-vv) doverbose=1 ;;
+    -V|+(-)version)
+      doversion=1
+    ;;
+    +(-)info)
+      doinfo=1
+    ;;
+    +(-)help)
+      dohelp=1
+    ;;
+  esac
+done
+# Display user-settable options
+verbose dolink=$dolink
+verbose CAF_NETWORK=$CAF_NETWORK
+verbose CAF_THREADMODE=$CAF_THREADMODE
+
+#--------------------------------------------------------------------
+# Find install prefix
+PREFIX=${CAF_PREFIX:-$(dirname $(dirname $(realpath "$0")))}
+verbose CAF_PREFIX=$PREFIX
+PKG_PATH="$PREFIX/lib/pkgconfig"
+export PKG_CONFIG_PATH="$PKG_PATH:${PKG_CONFIG_PATH}"
+verbose PKG_CONFIG_PATH=$PKG_CONFIG_PATH
+
+# Select network and find package
+NETWORKS=${CAF_NETWORK:-smp ibv ofi ucx udp}
+THREADMODES=${CAF_THREADMODE:-seq par}
+for network in $NETWORKS ; do
+  for threadmode in $THREADMODES ; do
+    pc="$PKG_PATH/caffeine-$network-$threadmode.pc"
+    if [[ -r "$pc" ]] ; then
+       CAF_PKG=$pc
+       CAF_NETWORK=$network
+       CAF_THREADMODE=$threadmode
+       break 2
+    fi
+  done
+done
+[[ -n "$CAF_PKG" ]] || \
+  error "Caffeine pkg-config file not found for network ($NETWORKS) and threadmode ($THREADMODES). Please set \$PKG_CONFIG_PATH and/or \$CAF_NETWORK to select an appropriate installation."
+verbose CAF_PKG=$CAF_PKG
+
+# Find Fortran compiler
+FC_VAR=$(${PKG_CONFIG} --variable=CAFFEINE_FC ${CAF_PKG})
+FC=$(type -P -- "$FC_VAR") || error "Failed to find Fortran compiler ($FC_VAR) for $CAF_PKG"
+verbose FC=$FC
+
+#--------------------------------------------------------------------
+# Informational commands
+
+if [[ -n "$dohelp" ]] ; then
+  cat<<EOF
+caf is a compiler wrapper that is intended as a drop-in replacement for your
+Fortran compiler. It appends the flags necessary to compile/link multi-image
+(coarray) Fortran programs with the Caffeine runtime support library.
+Most arguments are passed through without change to the Fortran compiler.
+Citing Caffeine in publication? Please see: https://go.lbl.gov/caffeine
+
+Usage: caf [options] file...
+
+caf Wrapper Options:
+-------------------
+
+ Informational queries (no compilation):
+  -help           This message
+  -version        Print Caffeine and compiler version information
+  -info           Print full configuration info
+
+ Caffeine library configuration:
+  -network={smp|ibv|ofi|ucx|udp}
+                   Use the indicated GASNet network backend for communication.
+                   The default and availability of backends is system-dependent.
+  -threadmode={seq|par}
+                   Select the single-threaded or thread-safe variant of the Caffeine library.
+
+ All other Fortran compiler options:
+  -Wf,<anything>   <anything> is passed-through uninterpreted to the underlying compiler
+  <anything-else>  Passed-through uninterpreted to the underlying compiler
+
+Fortran Compiler --help:
+------------------------
+EOF
+  $FC --help
+  exit 0
+
+elif [[ $doversion || $doinfo ]] ; then
+ line=--------------------------------------------------
+  if [[ -z "$CAF_VERSION_CLEAN" || $doinfo ]] ; then # allow silencing our version prepend
+    echo "Caffeine version $(${PKG_CONFIG} --modversion ${CAF_PKG})"
+    echo "Install prefix: $PREFIX"
+    echo "Copyright (c) 2026, The Regents of the University of California,"
+    echo "through Lawrence Berkeley National Laboratory."
+    echo "https://go.lbl.gov/caffeine"
+    echo
+  fi
+  $FC --version
+  [[ $doinfo ]] || exit 0
+fi
+if [[ $doinfo ]] ; then
+  echo $line
+  echo "Configuration settings:"
+  echo
+  for var in PREFIX CAF_NETWORK CAF_THREADMODE FC ; do
+    fmt="%-35s %s\n"
+    eval printf \"\$fmt\" $var: \$$var
+  done
+  for f in \
+    $PREFIX/share/caffeine/caffeine-info-$CAF_NETWORK-$CAF_THREADMODE.txt \
+    ; do
+    if [[ -f $f ]] ; then
+      cat $f
+    else
+      echo Config file not found: $f
+    fi
+  done
+  exit 0
+fi
+
+#--------------------------------------------------------------------
+# Gather needed flags and compile
+
+FFLAGS=$(${PKG_CONFIG} --variable=CAFFEINE_FFLAGS ${CAF_PKG})
+verbose FFLAGS=$FFLAGS
+
+function doit {
+  verbose "$@"
+  exec "$@"
+}
+if [[ ! $dolink ]] ; then
+  doit $FC $FFLAGS "$@"
+else
+  LDFLAGS=$(${PKG_CONFIG} --libs-only-L ${CAF_PKG})
+  LDFLAGS+=" $(${PKG_CONFIG} --libs-only-other ${CAF_PKG} | awk -v RS=' ' '/-Wl,-rpath/')"
+  verbose LDFLAGS=$LDFLAGS
+  LIBS=$(${PKG_CONFIG} --libs-only-l ${CAF_PKG})
+  verbose LIBS=$LIBS
+
+  doit $FC $FFLAGS $LDFLAGS "$@" $LIBS
+fi
+error failed to run compiler $CXX
+
+
