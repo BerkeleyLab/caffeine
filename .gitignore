@@ -1,16 +1,19 @@
 # fpm-generated build tree
 build
 
-# install.sh-generated fpm files
+# install.sh-generated files
 fpm.toml
 run-fpm.sh
-
-# ford-generated documentation
-doc/html
+CMakeLists.txt
 
 # executable programs
 a.out
 *.exe
+app/native-multi-image-prif
+app/native-multi-image-gcc
+app/native-multi-image-intel
+app/native-multi-image-cce
+app/native-multi-image-nag
 
 # compiler-generated intermediate files
 *.mod
