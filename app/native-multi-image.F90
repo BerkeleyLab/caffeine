@@ -147,6 +147,9 @@
 #ifndef HAVE_PUTGET_INTRINSIC_ARRAY_CONTIG
 #define HAVE_PUTGET_INTRINSIC_ARRAY_CONTIG HAVE_PUTGET
 #endif
+#ifndef HAVE_PUTGET_INTRINSIC_ARRAY_STRIDED
+#define HAVE_PUTGET_INTRINSIC_ARRAY_STRIDED HAVE_PUTGET
+#endif
 
 ! coarray query intrinsics
 #ifndef HAVE_COARRAY_QUERY
@@ -832,7 +835,7 @@ program native_multi_image
 #   endif
 #   if HAVE_PUTGET_INTRINSIC_ARRAY_CONTIG
     STATUS("Testing put/get intrinsic array (contiguous)...")
-    sca_int100_1 = THIS_IMAGE()
+    sca_int100_1 = me
     call sync_all
     ia = sca_int100_1(10:12)[peer] ! get
     if (any(ia /= peer)) then
@@ -840,11 +843,30 @@ program native_multi_image
       fail_count = fail_count + 1
     end if
     call sync_all
-    sca_int100_1(20:22)[peer] = THIS_IMAGE() ! put
+    sca_int100_1(20:22)[peer] = me ! put
     call sync_all
     ia = sca_int100_1(20:22)
     if (any(ia /= peer)) then
       write(*,'(A,3I0,A,I3)')  "FAIL: put to sca_int100_1 = ", ia, " expected = ", peer
+      fail_count = fail_count + 1
+    end if
+#   endif
+#   if HAVE_PUTGET_INTRINSIC_ARRAY_STRIDED
+    STATUS("Testing put/get intrinsic array (strided 1D)...")
+    sca_int100_1 = me
+    call sync_all
+    ia = -1
+    ia(1:3:2) = sca_int100_1(10:12:2)[peer] ! get
+    if (any(ia /= [peer, -1, peer])) then
+      write(*,'(A,3I0,A,3I0)')  "FAIL: get sca_int100_1[peer] = ", ia, " expected = ", [peer, -1, peer]
+      fail_count = fail_count + 1
+    end if
+    call sync_all
+    sca_int100_1(20:22:2)[peer] = me ! put
+    call sync_all
+    ia = sca_int100_1(20:22)
+    if (any(ia /= [peer, me, peer])) then
+      write(*,'(A,3I0,A,3I0)')  "FAIL: put to sca_int100_1 = ", ia, " expected = ", [peer, me, peer]
       fail_count = fail_count + 1
     end if
 #   endif
