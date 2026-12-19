@@ -162,7 +162,7 @@ detected at install time.
 
 ## Building your own multi-image programs
 
-The Caffeine install includes an experimental compiler wrapper script in `bin/caf`
+The Caffeine installs an experimental compiler wrapper script in `$prefix/bin/caf`
 that makes it easier to use Caffeine with a PRIF-compatible Fortran compiler.
 `caf` is a compiler wrapper that is intended as a drop-in replacement for your
 Fortran compiler. It appends the flags necessary to compile/link multi-image
@@ -176,6 +176,8 @@ $prefix/bin/caf program.F90 -o a.out
 ```
 
 See `caf --help` for more detailed usage information.
+Note the availability of particular multi-image features is compiler-dependent, 
+please consult your Fortran compiler documentation for more details.
 
 ## Library usage example
 

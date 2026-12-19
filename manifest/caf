@@ -232,6 +232,6 @@ else
 
   doit $FC $FFLAGS $LDFLAGS "$@" $LIBS
 fi
-error failed to run compiler $CXX
+error failed to run compiler $FC
 
 
