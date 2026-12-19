@@ -143,12 +143,9 @@ As such, real usage of Caffeine is specific to the host Fortran compiler, and
 one should consult compiler-provided documentation regarding the use of Caffeine
 to back multi-image features.
 
-However we provide an [example hello world program](example/hello.F90), 
-written in Fortran, simulating the PRIF calls that a theoretical
-source-to-source Fortran compiler might generate for a simple program written
-using Fortran's multi-image features to print a message from each image.
+## Native multi-image feature test
 
-Caffeine also includes a broad "smoke test" of multi-image Fortran features.
+Caffeine includes a broad "smoke test" of multi-image Fortran features.
 When Caffeine was installed using a PRIF-compatible Fortran compiler (currently
 LLVM Flang 22+ or LFortran 0.64+) the following command will invoke this smoke
 test using FPM:
@@ -162,6 +159,32 @@ make -C app prif
 
 This test will exercise the available PRIF feature set of the compiler version
 detected at install time.
+
+## Building your own multi-image programs
+
+The Caffeine installs an experimental compiler wrapper script in `$prefix/bin/caf`
+that makes it easier to use Caffeine with a PRIF-compatible Fortran compiler.
+`caf` is a compiler wrapper that is intended as a drop-in replacement for your
+Fortran compiler. It appends the flags necessary to compile/link multi-image
+(coarray) Fortran programs with the Caffeine runtime support library.
+Most arguments are passed through without change to the Fortran compiler.
+
+For example, assuming `$prefix` is your Caffeine install prefix:
+```bash
+echo "program foo; print *, THIS_IMAGE(), NUM_IMAGES(); end" > program.F90
+$prefix/bin/caf program.F90 -o a.out
+```
+
+See `caf --help` for more detailed usage information.
+Note the availability of particular multi-image features is compiler-dependent, 
+please consult your Fortran compiler documentation for more details.
+
+## Library usage example
+
+We provide an [example hello world program](example/hello.F90), 
+written in Fortran, simulating the PRIF calls that a theoretical
+source-to-source Fortran compiler might generate for a simple program written
+using Fortran's multi-image features to print a message from each image.
 
 Run tests
 ---------

@@ -643,6 +643,18 @@ jobs:
         pkg-config --validate install/lib/pkgconfig/caffeine.pc | tee output
           test ${PIPESTATUS[0]} = 0 && ! grep -q -v pkgconfig/gasnet output
 
+    - name: Compiler wrapper (caf)
+      if: ${{ env.NATIVE_MULTI_IMAGE == 'true' }}
+      run: |
+        ./install/bin/caf --version | tee output
+          test ${PIPESTATUS[0]} = 0 && grep -q "go.lbl.gov/caffeine" output
+        ./install/bin/caf --help | tee output
+          test ${PIPESTATUS[0]} = 0 && grep -q "Wrapper Options" output
+        ./install/bin/caf --info | tee output
+          test ${PIPESTATUS[0]} = 0 && grep -q "GASNET_CODEMODE=" output
+        echo "program foo; print *, THIS_IMAGE(), NUM_IMAGES(); end" > program.F90
+        ./install/bin/caf program.F90 -o a.out
+
     - name: Run examples
       run: |
         echo CAF_IMAGES=${CAF_IMAGES}

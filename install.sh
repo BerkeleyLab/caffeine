@@ -585,11 +585,13 @@ FFLAGS_debug="-O0"
 FFLAGS_opt="-O3"
 compiler_version=$($FC --version)
 supported_version=
+COARRAY_FFLAG=
 if [[ $compiler_version =~ 'flang' ]]; then
   # use defaults
   supported_version=$(awk 'NR==1 && match($0, /version [0-9]+\.[0-9]+/){ v=substr($0, RSTART+8, RLENGTH-8); if (v+0 >= 19) print v; }' <<< "$compiler_version")
   # flang-19 and older need extra args:
   awk "BEGIN { exit ($supported_version < 20) }" || FFLAGS+=" -mmlir -allow-assumed-rank"
+  COARRAY_FFLAG=-fcoarray
 elif [[ $compiler_version =~ 'GNU Fortran' ]]; then
   FFLAGS="-ffree-line-length-0 -Wno-unused-dummy-argument"
   supported_version=$(awk 'NR==1 && match($0, /) [0-9]+\.[0-9]+/){ v=substr($0, RSTART+2, RLENGTH-2); if (v+0 >= 13) print v; }' <<< "$compiler_version")
@@ -598,6 +600,7 @@ elif [[ $compiler_version =~ 'LFortran' ]]; then
   FFLAGS_lib="--cpp --realloc-lhs-arrays --no-style-suggestions --implicit-argument-casting"
   FFLAGS="--separate-compilation"
   supported_version=$(awk 'NR==1 && match($0, /version: [0-9]+\.[0-9]+/){ v=substr($0, RSTART+9, RLENGTH-9); if (v+0 >= 0.63) print v; }' <<< "$compiler_version")
+  COARRAY_FFLAG=--coarray=true
 else # unknown compiler
   FFLAGS_opt=-O2
 fi
@@ -863,7 +866,7 @@ cat << EOF > "$PKG_CONFIG_DIR/$CAFFEINE_PC"
 
 CAFFEINE_FC=$FC
 CAFFEINE_CC=$CC
-CAFFEINE_FFLAGS="$FFLAGS"
+CAFFEINE_FFLAGS="$FFLAGS $COARRAY_FFLAG"
 CAFFEINE_CFLAGS="$APPEND_CFLAGS"
 CAFFEINE_LDFLAGS="-L$PREFIX/lib"
 CAFFEINE_NETWORK=$GASNET_CONDUIT
@@ -1077,12 +1080,16 @@ fi
 if ! [ -r "$LIBCAFFEINE_SRC" ]; then
   echo "ERROR: Failed to build/detect libcaffeine"
   exit 1
-else
-  mkdir -p "$PREFIX/lib"
-  cp -af "$LIBCAFFEINE_SRC" "$PREFIX/lib/$LIBCAFFEINE_DST"
-  ln -sf "$LIBCAFFEINE_DST" "$PREFIX/lib/libcaffeine-$GASNET_CONDUIT.a"
-  ln -sf "$LIBCAFFEINE_DST" "$PREFIX/lib/libcaffeine.a"
 fi
+
+mkdir -p "$PREFIX/lib"
+cp -af "$LIBCAFFEINE_SRC" "$PREFIX/lib/$LIBCAFFEINE_DST"
+ln -sf "$LIBCAFFEINE_DST" "$PREFIX/lib/libcaffeine-$GASNET_CONDUIT.a"
+ln -sf "$LIBCAFFEINE_DST" "$PREFIX/lib/libcaffeine.a"
+
+mkdir -p "$PREFIX/bin"
+cp -af "manifest/caf" "$PREFIX/bin"
+chmod a+rx "$PREFIX/bin/caf"
 
 mkdir -p "$PREFIX/share/caffeine"
 ./$RUN_FPM_SH info > "$PREFIX/share/caffeine/caffeine-info-$GASNET_CONDUIT-$GASNET_THREADMODE.txt"
