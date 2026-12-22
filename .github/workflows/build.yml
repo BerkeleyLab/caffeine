@@ -171,6 +171,13 @@ jobs:
 
           - os: ubuntu-22.04
             compiler: lfortran
+            version: latest
+            label: gcc
+            CONFIGURE_ARGS: --without-cxx # avoid need for g++
+            container: ghcr.io/lfortran/lfortran:latest
+
+          - os: ubuntu-22.04
+            compiler: lfortran
             version: "0.71"
             container: ghcr.io/lfortran/lfortran:v0.71.0
 
@@ -370,7 +377,11 @@ jobs:
         retry apt update
         retry apt install -y build-essential pkg-config make git curl cmake
         if [[ ${{ matrix.compiler }} == 'lfortran' ]] ; then
-          retry apt install -y llvm clang
+          if [[ "${{ matrix.label }}" == 'gcc' ]] ; then
+            retry apt install -y gcc
+          else
+            retry apt install -y llvm clang
+          fi
         fi
 
     - name: Install Ubuntu Native Dependencies
@@ -561,7 +572,11 @@ jobs:
           echo "/app/bin" >> "$GITHUB_PATH" 
         fi
         echo "FC=lfortran" >> "$GITHUB_ENV" 
-        echo "CC=clang" >> "$GITHUB_ENV"
+        if [[ "${{ matrix.label }}" == 'gcc' ]] ; then
+          echo "CC=gcc" >> "$GITHUB_ENV"
+        else
+          echo "CC=clang" >> "$GITHUB_ENV"
+        fi
         grep -q without-cxx <<< "$CONFIGURE_ARGS" || echo "CXX=clang++" >> "$GITHUB_ENV"
         ls -R $(lfortran --print-c-include-dir)
         #find / -name $HEADER_NAME -exec ls -al {} \; -exec md5sum {} \; -exec head {} \; -exec echo --- \;

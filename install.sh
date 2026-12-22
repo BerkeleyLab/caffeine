@@ -761,14 +761,24 @@ fi
 if [[ $compiler_version =~ 'LFortran' ]]; then
   # Ensure we use LFortran's copy of ISO_Fortran_binding.h
   APPEND_CFLAGS+=" -I$($FC --print-c-include-dir)"
+
   # Some LFortan builds issue a fatal error if -g appears on the Fortran compile or link line
-  # GASNet sometimes injects this linker option, so ensure we strip it out
+  # GASNet sometimes injects this linker option, so ensure we strip it out.
+  # GASNET_LDFLAGS also has the warning and other options of GASNet's C compiler
+  # (eg: -g3 -Wno-unused ... with --enable-debug), which are not LFortran options;
+  # keep only the options for the link
   for var in GASNET_LDFLAGS GASNET_LIBS ; do
-    space=' ' 
-    eval $var="\$space\${$var}\$space"    # surround start/end with space to avoid anchors
-    eval $var="\${$var// -g / }" # space is our option boundary
-    eval $var="\${$var%% }" # strip the space we added
-    eval $var="\${$var## }" # strip the space we added
+    read -r -a gasnet_opts <<< "${!var}"
+    stripped_opts=
+    for opt in ${gasnet_opts[@]+"${gasnet_opts[@]}"} ; do
+      case "$opt" in
+        -Wl,*) stripped_opts+=" $opt" ;;
+        -W*) ;;
+        -g*) ;;
+        *) stripped_opts+=" $opt" ;;
+      esac
+    done
+    eval $var="\${stripped_opts# }"
   done
 fi
 
