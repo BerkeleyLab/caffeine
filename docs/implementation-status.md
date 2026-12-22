@@ -2,7 +2,7 @@
 
 Caffeine is an implementation of the Parallel Runtime Interface for Fortran (PRIF). This document
 outlines the implementation status in Caffeine of the features defined in the
-[latest PRIF specification, revision 0.8](https://doi.org/10.25344/S4Z88F). 
+[latest PRIF specification, revision 0.9](https://doi.org/10.25344/S4PS37). 
 Caffeine contains interfaces for all of the PRIF procedures (except when stated
 otherwise below) and the symbols are linkable and callable, but a few
 procedures may fail at runtime with an unimplemented error. 
