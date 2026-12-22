@@ -50,6 +50,7 @@ Release Procedure for Caffeine
        [manifest/fpm.toml.template](../manifest/fpm.toml.template)
        [include/caffeine-version.h](../include/caffeine-version.h)    
        Update to an odd number to indicate that the `main` branch is currently a snapshot of something
-       that is beyond the offical release
+       that is beyond the official release
     3. PR a version bump to the Caffeine version in [LFortran third-party CI](https://github.com/lfortran/lfortran/blob/main/ci/test_third_party_codes.sh) and the [LFortran end-to-end tests](https://github.com/lfortran/lfortran/blob/main/ci/test_caffeine.sh)
-    4. Update the release procedure with any new steps or changes
+    4. PR a version bump to Caffeine in [Spack](https://github.com/spack/spack-packages/blob/develop/repos/spack_repo/builtin/packages/caffeine/package.py)
+    5. Update the release procedure with any new steps or changes
