@@ -62,6 +62,8 @@ subroutine write_flags
      call set("--realloc-lhs-arrays")
      call no("IMAGE_QUERY")
      call no("CHANGE_TEAM_ASSOC")
+     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+     call no("PUTGET_INTRINSIC_ARRAY_STRIDED")
      call no("EVENT")
      call no("LOCK")
      call no("NOTIFY")
@@ -72,7 +74,6 @@ subroutine write_flags
 
      call no("ALLOC_COARRAY")
      call no("COARRAY_QUERY")
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
 #    elif  __LFORTRAN_MAJOR__ == 0 && __LFORTRAN_MINOR__ == 65
      call no("GET_TEAM")
      call no("NUM_IMAGES_TEAM")
@@ -84,7 +85,6 @@ subroutine write_flags
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
      call no("THIS_IMAGE_COARRAY")
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
 #    elif  __LFORTRAN_MAJOR__ == 0 && (__LFORTRAN_MINOR__ >= 66 && __LFORTRAN_MINOR__ <= 69)
      call no("GET_TEAM")
      call no("NUM_IMAGES_TEAM")
@@ -94,21 +94,19 @@ subroutine write_flags
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
      call no("THIS_IMAGE_COARRAY")
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
 #    elif  __LFORTRAN_MAJOR__ == 0 && __LFORTRAN_MINOR__ == 70 && __LFORTRAN_PATCHLEVEL__ == 0
      ! LFortran release 0.70.0
      call no("TEAM_NUMBER")
 
      call no("ALLOC_COARRAY_CLEANUP")
      call no("IMAGE_INDEX")
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
 #    else
    if (INDEX(COMPILER_VERSION(), '-g') == 0) then 
-     ! LFortran release 0.70.1
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+     ! LFortran release 0.70.1 .. 0.71
    else 
      ! LFortran git snapshot or newer, assume latest we know about
-     call no("PUTGET_INTRINSIC_ARRAY_CONTIG")
+     call yes("PUTGET_INTRINSIC_ARRAY_CONTIG")
+     call yes("PUTGET_INTRINSIC_ARRAY_STRIDED")
      call yes("CHANGE_TEAM_ASSOC")
    end if
 #  endif
