@@ -108,6 +108,7 @@ subroutine write_flags
      call yes("PUTGET_INTRINSIC_ARRAY_CONTIG")
      call yes("PUTGET_INTRINSIC_ARRAY_STRIDED")
      call yes("CHANGE_TEAM_ASSOC")
+     call yes("EVENT")
    end if
 #  endif
 #  endif
