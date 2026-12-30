@@ -108,6 +108,10 @@ contains
         call prif_image_index(coarray_handle, [1_c_int64_t], image_index=answer)
         ALSO(answer .equalsExpected. 1_c_int )
 
+        ! check for overflow
+        call prif_image_index(coarray_handle, [ishft(1_c_int64_t,32)+1], image_index=answer)
+        ALSO(answer .equalsExpected. 0_c_int )
+
         call prif_initial_team_index(coarray_handle, [1_c_int64_t], initial_team_index=answer)
         ALSO(answer .equalsExpected. 1_c_int)
 
@@ -158,6 +162,9 @@ contains
                 coarray_handle = coarray_handle, &
                 allocated_memory = allocated_memory)
         call prif_image_index(coarray_handle, [-1_c_int64_t, 1_c_int64_t], image_index=answer)
+        ALSO(answer .equalsExpected. 0_c_int)
+        ! check for overflow:
+        call prif_image_index(coarray_handle, [-2_c_int64_t, ishft(1_c_int64_t,32)+2], image_index=answer)
         ALSO(answer .equalsExpected. 0_c_int)
 
         ALSO(check_this_image_coarray(coarray_handle, 2))
