@@ -102,6 +102,7 @@ contains
     integer(c_int), intent(out) :: image_index
 
     type(prif_coarray_descriptor), pointer :: cdp
+    integer(c_int64_t) :: idx
     integer :: dim
 
     call_assert(coarray_handle_check(coarray_handle))
@@ -116,18 +117,20 @@ contains
         image_index = 0
         return
       end if
-      image_index = 1 + INT(sub(1) - cdp%lcobounds(1), c_int)
-      do dim = 2, size(sub)
+      idx = 1 + sub(1) - cdp%lcobounds(1)
+      do dim = 2, corank
         if (sub(dim) .lt. cdp%lcobounds(dim) .or. &
             (dim < corank .and. sub(dim) .gt. cdp%ucobounds(dim))) then
           image_index = 0
           return
         end if
-        image_index = image_index + INT(sub(dim) - cdp%lcobounds(dim), c_int) * cdp%coshape_epp(dim)
+        idx = idx + (sub(dim) - cdp%lcobounds(dim)) * cdp%coshape_epp(dim)
        end do
     end associate
 
-    if (image_index .gt. team%info%num_images) then
+    image_index = INT(idx, c_int32_t)
+    if ((INT(image_index, c_int64_t) /= idx) & ! check for integer overflow
+       .or. (image_index .gt. team%info%num_images)) then
        image_index = 0
     end if
   end subroutine
