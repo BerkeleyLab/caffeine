@@ -203,6 +203,15 @@
 #ifndef HAVE_NOTIFY_TYPE
 #define HAVE_NOTIFY_TYPE HAVE_NOTIFY
 #endif
+#ifndef HAVE_NOTIFY_SCALAR
+#define HAVE_NOTIFY_SCALAR        ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_SCALAR )
+#endif
+#ifndef HAVE_NOTIFY_ARRAY_CONTIG
+#define HAVE_NOTIFY_ARRAY_CONTIG  ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_ARRAY_CONTIG )
+#endif
+#ifndef HAVE_NOTIFY_ARRAY_STRIDED
+#define HAVE_NOTIFY_ARRAY_STRIDED ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_ARRAY_STRIDED )
+#endif
 
 ! Helper macros
 #ifndef CPP_STRINGIFY_SOURCE
@@ -431,6 +440,7 @@ program native_multi_image
   type(TEAM_TYPE) :: default_team
 # endif
 # if HAVE_MAIN_COARRAY
+  logical :: sca_log_1[*]
   integer :: sca_int_1[*]     COARRAY_INT_INIT
   integer :: sca_int_2[2,*]   COARRAY_INT_INIT
   integer :: sca_int_3[2,3,*] COARRAY_INT_INIT
@@ -452,6 +462,8 @@ program native_multi_image
 # endif
 # if HAVE_NOTIFY_TYPE
       type(notify_type), target :: default_notify[*]
+      type(notify_type) :: test_notify[*]
+      type(notify_type), allocatable :: test_notify_arr(:)[:]
 # endif
 # if HAVE_LOCK_TYPE
       type(lock_type), target :: default_lock[*]
@@ -987,12 +999,69 @@ program native_multi_image
     deallocate(test_event_arr)
 # endif
 
-# if HAVE_LOCK_TYPE
-  CHECK_TYPE_COMPLIANCE(LOCK_TYPE, default_lock, .false., 64)
-# endif
-
 # if HAVE_NOTIFY_TYPE
   CHECK_TYPE_COMPLIANCE(NOTIFY_TYPE, default_notify, .false., 64)
+# endif
+
+# if HAVE_NOTIFY_SCALAR
+    STATUS("Testing notified intrinsic scalar put...")
+    sca_int_1 = -666
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 100
+      sca_int_1[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      CHECK_VALI(sca_int_1, peer*1000 + i)
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
+# endif
+
+# if HAVE_NOTIFY_ARRAY_CONTIG
+    STATUS("Testing notified intrinsic array put (contiguous)...")
+    sca_int100_1 = -666
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 40
+      j = peer*1000 + i
+      sca_int100_1(2*i:2*i+2)[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      ia = sca_int100_1(2*i:2*i+2)
+      if (any(ia /= j)) then
+        write(*,'(A,3I0,A,I3)')  "FAIL: sca_int100_1 received: ", ia, " expected = ", j
+        fail_count = fail_count + 1
+      end if
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
+# endif
+
+# if HAVE_NOTIFY_ARRAY_STRIDED
+    STATUS("Testing notified intrinsic array put (strided 1D)...")
+    sca_int100_1 = -1
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 20
+      j = peer*1000 + i
+      sca_int100_1(4*i:4*i+4:2)[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      ia = sca_int100_1(4*i:4*i+4:2)
+      if (any(ia /= j)) then
+        write(*,'(A,3I0,A,I3)')  "FAIL: sca_int100_1 received: ", ia, " expected = ", j
+        fail_count = fail_count + 1
+      end if
+      CHECK_VALI(sca_int100_1(4*i+1),-1)
+      CHECK_VALI(sca_int100_1(4*i+3),-1)
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
+# endif
+
+# if HAVE_LOCK_TYPE
+  CHECK_TYPE_COMPLIANCE(LOCK_TYPE, default_lock, .false., 64)
 # endif
 
   call sync_all

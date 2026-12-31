@@ -109,7 +109,9 @@ subroutine write_flags
      call yes("PUTGET_INTRINSIC_ARRAY_STRIDED")
      call yes("CHANGE_TEAM_ASSOC")
      call yes("EVENT")
-     call yes("NOTIFY_TYPE")
+     call yes("NOTIFY")
+      call no("NOTIFY_ARRAY_CONTIG")
+      call no("NOTIFY_ARRAY_STRIDED")
      call yes("LOCK_TYPE")
    end if
 #  endif
