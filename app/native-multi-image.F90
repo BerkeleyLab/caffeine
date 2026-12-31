@@ -872,6 +872,46 @@ program native_multi_image
 #   endif
 # endif
 
+# if HAVE_ALLOC_COARRAY
+  STATUS("Testing coarray allocation...")
+  CHECK_VALL(ALLOCATED(aca_int_1), .false.)
+  CHECK_VALL(ALLOCATED(aca_int_2), .false.)
+  CHECK_VALL(ALLOCATED(aca_int_3), .false.)
+
+  allocate(aca_int_1[*])
+  CHECK_VALL(ALLOCATED(aca_int_1), .true.)
+
+  allocate(aca_int_2[10:11,*], aca_int_3[100:101,200:202,*])
+  CHECK_VALL(ALLOCATED(aca_int_2), .true.)
+  CHECK_VALL(ALLOCATED(aca_int_3), .true.)
+
+#   if HAVE_ALLOC_COARRAY_DEALLOC
+    STATUS("Testing coarray deallocation...")
+    deallocate(aca_int_1)
+    CHECK_VALL(ALLOCATED(aca_int_1), .false.)
+
+    deallocate(aca_int_2, aca_int_3)
+    CHECK_VALL(ALLOCATED(aca_int_2), .false.)
+    CHECK_VALL(ALLOCATED(aca_int_3), .false.)
+#   endif
+# endif
+
+  call sync_all
+  call test_allocatable_coarray
+  call test_allocatable_coarray
+
+  call sync_all
+  if (MOD(THIS_IMAGE(),2) == 1) then
+    call test_save_extern_coarray
+    call test_save_extern_coarray
+  end if
+
+  call sync_all
+  if (MOD(THIS_IMAGE(),2) == 1) then
+    call test_module_coarray
+    call test_module_coarray
+  end if
+
 # if HAVE_EVENT_TYPE
   CHECK_TYPE_COMPLIANCE(EVENT_TYPE, default_event, .false., 64)
 # endif
@@ -954,46 +994,6 @@ program native_multi_image
 # if HAVE_NOTIFY_TYPE
   CHECK_TYPE_COMPLIANCE(NOTIFY_TYPE, default_notify, .false., 64)
 # endif
-
-# if HAVE_ALLOC_COARRAY
-  STATUS("Testing coarray allocation...")
-  CHECK_VALL(ALLOCATED(aca_int_1), .false.)
-  CHECK_VALL(ALLOCATED(aca_int_2), .false.)
-  CHECK_VALL(ALLOCATED(aca_int_3), .false.)
-
-  allocate(aca_int_1[*])
-  CHECK_VALL(ALLOCATED(aca_int_1), .true.)
-
-  allocate(aca_int_2[10:11,*], aca_int_3[100:101,200:202,*])
-  CHECK_VALL(ALLOCATED(aca_int_2), .true.)
-  CHECK_VALL(ALLOCATED(aca_int_3), .true.)
-
-#   if HAVE_ALLOC_COARRAY_DEALLOC
-    STATUS("Testing coarray deallocation...")
-    deallocate(aca_int_1)
-    CHECK_VALL(ALLOCATED(aca_int_1), .false.)
-
-    deallocate(aca_int_2, aca_int_3)
-    CHECK_VALL(ALLOCATED(aca_int_2), .false.)
-    CHECK_VALL(ALLOCATED(aca_int_3), .false.)
-#   endif
-# endif
-
-  call sync_all
-  call test_allocatable_coarray
-  call test_allocatable_coarray
-
-  call sync_all
-  if (MOD(THIS_IMAGE(),2) == 1) then
-    call test_save_extern_coarray
-    call test_save_extern_coarray
-  end if
-
-  call sync_all
-  if (MOD(THIS_IMAGE(),2) == 1) then
-    call test_module_coarray
-    call test_module_coarray
-  end if
 
   call sync_all
   write(*,'(A,I0,A,I0,A)') "Goodbye from image ", me, " of ", ni, " images"
