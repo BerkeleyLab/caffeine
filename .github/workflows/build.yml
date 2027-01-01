@@ -637,6 +637,16 @@ jobs:
           test ${PIPESTATUS[0]} = 0 && grep -q "fortran@lbl.gov" output
         ./install.sh --prereqs 2>&1 | tee output
           test ${PIPESTATUS[0]} = 0 && grep -q "GASNet-EX" output
+        mkdir itmp ; cd itmp
+        ../install.sh --help 2>&1 | tee output
+          test ${PIPESTATUS[0]} = 0 && grep -q "fortran@lbl.gov" output
+        ../install.sh --prereqs 2>&1 | tee output
+          test ${PIPESTATUS[0]} = 0 && grep -q "GASNet-EX" output
+        ( set +e
+          ../install.sh --deps-only 2>&1 | tee output
+          test ${PIPESTATUS[0]} > 0 && grep -q "out-of-tree" output
+        )
+        cd .. ; rm -Rf itmp
 
     - name: Build Caffeine (install.sh)
       run: |
