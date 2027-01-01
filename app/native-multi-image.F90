@@ -222,13 +222,17 @@
 # endif
 #endif
 
-#define STATUS(msg_expr) \
+#define STATUS_(msg_expr,collective,counted) \
   BLOCK ; \
     character(len=:), allocatable :: stat_msg__ ; \
     allocate(character(0) :: stat_msg__) ; \
     stat_msg__ = msg_expr ; \
-    call status(stat_msg__) ; \
+    call status(stat_msg__,collective,counted) ; \
   END BLOCK
+#define STATUS(msg_expr)         STATUS_(msg_expr,.true.,.true.)
+#define STATUS_NONCOLL(msg_expr) STATUS_(msg_expr,.false.,.true.)
+#define STATUS_EXTRA(msg_expr)   STATUS_(msg_expr,.false.,.false.)
+
 #define CHECK_TYPE_COMPLIANCE(subject_type, subject, is_team, min_size) \
   BLOCK ; \
     integer(c_int8_t), allocatable, target :: bytes(:) ; \
@@ -280,6 +284,7 @@ module helpers
   implicit none
   public
     integer :: fail_count = 0 
+    integer :: status_count = 0
   contains
     function tostring(int, width) result(res)
       integer, intent(in) :: int
@@ -318,13 +323,19 @@ module helpers
       flush output_unit
       flush error_unit
     end subroutine
-    subroutine status(str)
-      character(len=*) :: str
+    subroutine status(str, collective, counted)
+      character(len=*), intent(in) :: str
+      logical, optional, intent(in) :: collective
+      logical, optional, intent(in) :: counted
+      logical :: coll, count
+      if (present(collective)) then; coll = collective ;else; coll = .true.; end if
+      if (present(counted)) then; count = counted ;else; count = .true.; end if
+      if (count) status_count = status_count + 1
       call flush_all
-      call sync_all
+      if (coll) call sync_all
       if (THIS_IMAGE() == 1) write(*,'(A)') str
       call flush_all
-      call sync_all
+      if (coll) call sync_all
     end subroutine
 
 end module ! helpers
@@ -340,7 +351,7 @@ subroutine test_save_extern_coarray()
 
   if (once) then
     once = .false.
-    if (THIS_IMAGE() == 1) write(*,'(A)') "Testing external SAVE coarrays..."
+    STATUS_NONCOLL("Testing external SAVE coarrays...")
 #  if HAVE_COARRAY_LOCAL_ACCESS
 #   if HAVE_COARRAY_INIT
       CHECK_VALI(esc_int_1, COARRAY_INT_INIT_VALUE)
@@ -379,7 +390,7 @@ module coarrays
 
     if (once) then
       once = .false.
-      if (THIS_IMAGE() == 1) write(*,'(A)') "Testing module SAVE coarrays..."
+      STATUS_NONCOLL("Testing module SAVE coarrays...")
 #    if HAVE_COARRAY_LOCAL_ACCESS
 #     if HAVE_MODULE_COARRAY_INIT
         CHECK_VALI(msc_int_1, COARRAY_INT_INIT_VALUE)
@@ -1070,15 +1081,19 @@ program native_multi_image
   ! explicit flush for now until we have multi-image stop support
   call flush_all
   call sync_all
+  STATUS(tostring(status_count)//" tests executed.")
   if (fail_count > 0) then
-    STATUS("ERROR: "//tostring(fail_count)//" tests FAILED.")
+    STATUS("ERROR: "//tostring(fail_count)//" test checks FAILED.")
   else
     STATUS("All tests passed.")
   end if
 #if IGNORE_FAILURES
-  STATUS("WARNING: Ignoring "//tostring(IGNORE_FAILURES)//" failures.")
-  fail_count = MAX(0, fail_count - IGNORE_FAILURES)
+  if (fail_count > 0) then
+    STATUS("WARNING: Ignoring "//tostring(IGNORE_FAILURES)//" failures.")
+    fail_count = MAX(0, fail_count - IGNORE_FAILURES)
+  end if
 #endif
+  fail_count = MIN(fail_count, 255)
   stop fail_count
 
   contains
@@ -1133,7 +1148,7 @@ program native_multi_image
       if (subject_size /= size(default_bytes)) ERROR STOP "INTERNAL ERROR: representation size mismatch"
 
     if (TYPES_PRIF_COMPLIANT == 0) then
-      STATUS("  (validation skipped)")
+      STATUS_EXTRA("  (validation skipped)")
     else
       if (is_team) then
 #     if HAVE_TEAM_TYPE
@@ -1144,7 +1159,7 @@ program native_multi_image
           diag = "FAIL (should be exactly " // tostring(reference_size) // " bytes)"
           fail_count = fail_count + 1
         end if
-        STATUS("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
+        STATUS_EXTRA("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
 
         ! check default initialization
         dummy_team_type_var = transfer(team_var, dummy_team_type_var)
@@ -1154,7 +1169,7 @@ program native_multi_image
           diag = "FAIL (not default-initialized to null(): " // hexdump(default_bytes)// ")"
           fail_count = fail_count + 1
         end if
-        STATUS("  Default init of " // type_name // " ==> " // diag)
+        STATUS_EXTRA("  Default init of " // type_name // " ==> " // diag)
 #     endif
       else
 #     if TYPES_IMPORT_PRIF
@@ -1168,7 +1183,7 @@ program native_multi_image
           fail_count = fail_count + 1
         end if
 #     endif
-        STATUS("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
+        STATUS_EXTRA("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
 
         ! check default initialization
         if (all(default_bytes == 0)) then
@@ -1178,7 +1193,7 @@ program native_multi_image
                  hexdump(default_bytes) // ")"
           fail_count = fail_count + 1
         end if
-        STATUS("  Default init of " // type_name // " ==> " // diag)
+        STATUS_EXTRA("  Default init of " // type_name // " ==> " // diag)
       end if
     end if
     end subroutine
