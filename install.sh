@@ -12,7 +12,7 @@ Usage: ./install.sh [OPTION]...
 Options:
  --help             Display this help text
  --prefix=<PREFIX>  Install libraries into <PREFIX> directory
-                    Default prefix='\$HOME/.local/bin'
+                    Default prefix='\$HOME/.local'
  --network=<NET>    Build Caffeine to target given GASNet network conduit. 
                     <NET> should be one of:
                       smp: single-node shared-memory conduit (default)
@@ -56,12 +56,13 @@ EOF
 # ---------------------------------------------------------------
 # Global variables
 
+TOP_SRCDIR=$(cd $(dirname "$0") ; pwd)
 GASNET_VERSION="stable"
 GASNET_SOURCE_URL="https://github.com/BerkeleyLab/gasnet/releases/download/gex-$GASNET_VERSION/GASNet-$GASNET_VERSION.tar.gz"
-ASSERT_GIT=$(awk -F'"' '/^assert =/ {print $2}' manifest/fpm.toml.template)
-ASSERT_VERSION=$(awk -F'"' '/^assert =/ {print $4}' manifest/fpm.toml.template)
-JULIENNE_GIT=$(awk -F'"' '/^julienne =/ {print $2}' manifest/fpm.toml.template)
-JULIENNE_VERSION=$(awk -F'"' '/^julienne =/ {print $4}' manifest/fpm.toml.template)
+ASSERT_GIT=$(awk -F'"' '/^assert =/ {print $2}' "$TOP_SRCDIR/manifest/fpm.toml.template")
+ASSERT_VERSION=$(awk -F'"' '/^assert =/ {print $4}' "$TOP_SRCDIR/manifest/fpm.toml.template")
+JULIENNE_GIT=$(awk -F'"' '/^julienne =/ {print $2}' "$TOP_SRCDIR/manifest/fpm.toml.template")
+JULIENNE_VERSION=$(awk -F'"' '/^julienne =/ {print $4}' "$TOP_SRCDIR/manifest/fpm.toml.template")
 VERBOSE=
 YES=false
 USE_FPM=true
@@ -247,6 +248,10 @@ if [[ -n "$VERBOSE" ]] ; then
   echo GASNET_THREADMODE=$GASNET_THREADMODE
   echo GASNET_CODEMODE=$GASNET_CODEMODE
 )
+fi
+if [[ "$PWD" != "$TOP_SRCDIR" ]] ; then
+  echo "ERROR: Please run install.sh from the source directory $TOP_SRCDIR (out-of-tree builds not currently supported)" >&2
+  exit 1
 fi
 
 # ---------------------------------------------------------------
