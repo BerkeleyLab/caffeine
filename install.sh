@@ -602,6 +602,9 @@ elif [[ $compiler_version =~ 'GNU Fortran' ]]; then
   supported_version=$(awk 'NR==1 && match($0, /) [0-9]+\.[0-9]+/){ v=substr($0, RSTART+2, RLENGTH-2); if (v+0 >= 13) print v; }' <<< "$compiler_version")
 elif [[ $compiler_version =~ 'LFortran' ]]; then
   # LFortran -g deliberately omitted: not always available, and leads to bizarre errors when it's not
+  # LFortran devs advise libcaffeine should be compiled WITHOUT --coarray
+  # to ensure correct priority of any future dynamic initializers in the library (currently none)
+  # See: https://github.com/lfortran/lfortran/pull/22410#issuecomment-8263212703
   FFLAGS_lib="--cpp --realloc-lhs-arrays --no-style-suggestions --implicit-argument-casting"
   FFLAGS="--separate-compilation"
   supported_version=$(awk 'NR==1 && match($0, /version: [0-9]+\.[0-9]+/){ v=substr($0, RSTART+9, RLENGTH-9); if (v+0 >= 0.63) print v; }' <<< "$compiler_version")

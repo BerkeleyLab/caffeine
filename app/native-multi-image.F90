@@ -203,6 +203,15 @@
 #ifndef HAVE_NOTIFY_TYPE
 #define HAVE_NOTIFY_TYPE HAVE_NOTIFY
 #endif
+#ifndef HAVE_NOTIFY_SCALAR
+#define HAVE_NOTIFY_SCALAR        ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_SCALAR )
+#endif
+#ifndef HAVE_NOTIFY_ARRAY_CONTIG
+#define HAVE_NOTIFY_ARRAY_CONTIG  ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_ARRAY_CONTIG )
+#endif
+#ifndef HAVE_NOTIFY_ARRAY_STRIDED
+#define HAVE_NOTIFY_ARRAY_STRIDED ( HAVE_NOTIFY && HAVE_MAIN_COARRAY && HAVE_PUTGET_INTRINSIC_ARRAY_STRIDED )
+#endif
 
 ! Helper macros
 #ifndef CPP_STRINGIFY_SOURCE
@@ -213,13 +222,17 @@
 # endif
 #endif
 
-#define STATUS(msg_expr) \
+#define STATUS_(msg_expr,collective,counted) \
   BLOCK ; \
     character(len=:), allocatable :: stat_msg__ ; \
     allocate(character(0) :: stat_msg__) ; \
     stat_msg__ = msg_expr ; \
-    call status(stat_msg__) ; \
+    call status(stat_msg__,collective,counted) ; \
   END BLOCK
+#define STATUS(msg_expr)         STATUS_(msg_expr,.true.,.true.)
+#define STATUS_NONCOLL(msg_expr) STATUS_(msg_expr,.false.,.true.)
+#define STATUS_EXTRA(msg_expr)   STATUS_(msg_expr,.false.,.false.)
+
 #define CHECK_TYPE_COMPLIANCE(subject_type, subject, is_team, min_size) \
   BLOCK ; \
     integer(c_int8_t), allocatable, target :: bytes(:) ; \
@@ -271,6 +284,14 @@ module helpers
   implicit none
   public
     integer :: fail_count = 0 
+    integer :: status_count = 0
+
+    ! FNV-1a 32-bit constants (stored in signed 32-bit two's complement)
+    ! Offset basis: 0x811C9DC5 (-2128831035 in signed int32)
+    ! FNV prime:    0x01000193 (16777619 in signed int32)
+    integer(int32), parameter :: FNV_OFFSET_BASIS = int(z'811C9DC5', int32)
+    integer(int32), parameter :: FNV_PRIME        = 16777619_int32
+    integer(int32) :: current_hash = FNV_OFFSET_BASIS
   contains
     function tostring(int, width) result(res)
       integer, intent(in) :: int
@@ -309,13 +330,34 @@ module helpers
       flush output_unit
       flush error_unit
     end subroutine
-    subroutine status(str)
-      character(len=*) :: str
+    subroutine update_hash(str)
+        character(len=*), intent(in) :: str
+        integer :: i
+        integer(int32) :: byte_val
+
+        do i = 1, len(str)
+            ! Mask to lower 8 bits to safely treat character code as an unsigned byte
+            byte_val = iand(ichar(str(i:i), kind=int32), int(z'FF', int32))
+            current_hash = ieor(current_hash, byte_val)
+            current_hash = current_hash * FNV_PRIME
+        end do
+    end subroutine
+    subroutine status(str, collective, counted)
+      character(len=*), intent(in) :: str
+      logical, optional, intent(in) :: collective
+      logical, optional, intent(in) :: counted
+      logical :: coll, count
+      if (present(collective)) then; coll = collective ;else; coll = .true.; end if
+      if (present(counted)) then; count = counted ;else; count = .true.; end if
+      if (count) status_count = status_count + 1
       call flush_all
-      call sync_all
-      if (THIS_IMAGE() == 1) write(*,'(A)') str
-      call flush_all
-      call sync_all
+      if (coll) call sync_all
+      if (THIS_IMAGE() == 1) then
+        write(*,'(A)') str
+        call flush_all
+        if (count) call update_hash(str)
+      end if
+      if (coll) call sync_all
     end subroutine
 
 end module ! helpers
@@ -331,7 +373,7 @@ subroutine test_save_extern_coarray()
 
   if (once) then
     once = .false.
-    if (THIS_IMAGE() == 1) write(*,'(A)') "Testing external SAVE coarrays..."
+    STATUS_NONCOLL("Testing external SAVE coarrays...")
 #  if HAVE_COARRAY_LOCAL_ACCESS
 #   if HAVE_COARRAY_INIT
       CHECK_VALI(esc_int_1, COARRAY_INT_INIT_VALUE)
@@ -370,7 +412,7 @@ module coarrays
 
     if (once) then
       once = .false.
-      if (THIS_IMAGE() == 1) write(*,'(A)') "Testing module SAVE coarrays..."
+      STATUS_NONCOLL("Testing module SAVE coarrays...")
 #    if HAVE_COARRAY_LOCAL_ACCESS
 #     if HAVE_MODULE_COARRAY_INIT
         CHECK_VALI(msc_int_1, COARRAY_INT_INIT_VALUE)
@@ -431,6 +473,7 @@ program native_multi_image
   type(TEAM_TYPE) :: default_team
 # endif
 # if HAVE_MAIN_COARRAY
+  logical :: sca_log_1[*]
   integer :: sca_int_1[*]     COARRAY_INT_INIT
   integer :: sca_int_2[2,*]   COARRAY_INT_INIT
   integer :: sca_int_3[2,3,*] COARRAY_INT_INIT
@@ -452,6 +495,8 @@ program native_multi_image
 # endif
 # if HAVE_NOTIFY_TYPE
       type(notify_type), target :: default_notify[*]
+      type(notify_type) :: test_notify[*]
+      type(notify_type), allocatable :: test_notify_arr(:)[:]
 # endif
 # if HAVE_LOCK_TYPE
       type(lock_type), target :: default_lock[*]
@@ -718,10 +763,10 @@ program native_multi_image
 #   if HAVE_COBOUND
     STATUS("Testing LCOBOUND/UCOBOUND...")
     if (THIS_IMAGE() == 1) then
-      write(*,'(A,2I3)') "lcobound(sca_int_2) = ", LCOBOUND(sca_int_2)
-      write(*,'(A,2I3)') "ucobound(sca_int_2) = ", UCOBOUND(sca_int_2)
-      write(*,'(A,3I3)') "lcobound(sca_int_3) = ", LCOBOUND(sca_int_3)
-      write(*,'(A,3I3)') "ucobound(sca_int_3) = ", UCOBOUND(sca_int_3)
+      write(*,'(A,2I3)') "  lcobound(sca_int_2) = ", LCOBOUND(sca_int_2)
+      write(*,'(A,2I3)') "  ucobound(sca_int_2) = ", UCOBOUND(sca_int_2)
+      write(*,'(A,3I3)') "  lcobound(sca_int_3) = ", LCOBOUND(sca_int_3)
+      write(*,'(A,3I3)') "  ucobound(sca_int_3) = ", UCOBOUND(sca_int_3)
     end if
     block
       integer :: co3(3)
@@ -748,7 +793,7 @@ program native_multi_image
 #   if HAVE_COSHAPE
     STATUS("Testing COSHAPE...")
     if (THIS_IMAGE() == 1) then
-      write(*,'(A,3I3)') "coshape(sca_int_3) = ", COSHAPE(sca_int_3)
+      write(*,'(A,3I3)') "  coshape(sca_int_3) = ", COSHAPE(sca_int_3)
     end if
     block
       integer :: co3(3)
@@ -872,6 +917,46 @@ program native_multi_image
 #   endif
 # endif
 
+# if HAVE_ALLOC_COARRAY
+  STATUS("Testing coarray allocation...")
+  CHECK_VALL(ALLOCATED(aca_int_1), .false.)
+  CHECK_VALL(ALLOCATED(aca_int_2), .false.)
+  CHECK_VALL(ALLOCATED(aca_int_3), .false.)
+
+  allocate(aca_int_1[*])
+  CHECK_VALL(ALLOCATED(aca_int_1), .true.)
+
+  allocate(aca_int_2[10:11,*], aca_int_3[100:101,200:202,*])
+  CHECK_VALL(ALLOCATED(aca_int_2), .true.)
+  CHECK_VALL(ALLOCATED(aca_int_3), .true.)
+
+#   if HAVE_ALLOC_COARRAY_DEALLOC
+    STATUS("Testing coarray deallocation...")
+    deallocate(aca_int_1)
+    CHECK_VALL(ALLOCATED(aca_int_1), .false.)
+
+    deallocate(aca_int_2, aca_int_3)
+    CHECK_VALL(ALLOCATED(aca_int_2), .false.)
+    CHECK_VALL(ALLOCATED(aca_int_3), .false.)
+#   endif
+# endif
+
+  call sync_all
+  call test_allocatable_coarray
+  call test_allocatable_coarray
+
+  call sync_all
+  if (MOD(THIS_IMAGE(),2) == 1) then
+    call test_save_extern_coarray
+    call test_save_extern_coarray
+  end if
+
+  call sync_all
+  if (MOD(THIS_IMAGE(),2) == 1) then
+    call test_module_coarray
+    call test_module_coarray
+  end if
+
 # if HAVE_EVENT_TYPE
   CHECK_TYPE_COMPLIANCE(EVENT_TYPE, default_event, .false., 64)
 # endif
@@ -947,53 +1032,70 @@ program native_multi_image
     deallocate(test_event_arr)
 # endif
 
-# if HAVE_LOCK_TYPE
-  CHECK_TYPE_COMPLIANCE(LOCK_TYPE, default_lock, .false., 64)
-# endif
-
 # if HAVE_NOTIFY_TYPE
   CHECK_TYPE_COMPLIANCE(NOTIFY_TYPE, default_notify, .false., 64)
 # endif
 
-# if HAVE_ALLOC_COARRAY
-  STATUS("Testing coarray allocation...")
-  CHECK_VALL(ALLOCATED(aca_int_1), .false.)
-  CHECK_VALL(ALLOCATED(aca_int_2), .false.)
-  CHECK_VALL(ALLOCATED(aca_int_3), .false.)
-
-  allocate(aca_int_1[*])
-  CHECK_VALL(ALLOCATED(aca_int_1), .true.)
-
-  allocate(aca_int_2[10:11,*], aca_int_3[100:101,200:202,*])
-  CHECK_VALL(ALLOCATED(aca_int_2), .true.)
-  CHECK_VALL(ALLOCATED(aca_int_3), .true.)
-
-#   if HAVE_ALLOC_COARRAY_DEALLOC
-    STATUS("Testing coarray deallocation...")
-    deallocate(aca_int_1)
-    CHECK_VALL(ALLOCATED(aca_int_1), .false.)
-
-    deallocate(aca_int_2, aca_int_3)
-    CHECK_VALL(ALLOCATED(aca_int_2), .false.)
-    CHECK_VALL(ALLOCATED(aca_int_3), .false.)
-#   endif
+# if HAVE_NOTIFY_SCALAR
+    STATUS("Testing notified intrinsic scalar put...")
+    sca_int_1 = -666
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 100
+      sca_int_1[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      CHECK_VALI(sca_int_1, peer*1000 + i)
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
 # endif
 
-  call sync_all
-  call test_allocatable_coarray
-  call test_allocatable_coarray
+# if HAVE_NOTIFY_ARRAY_CONTIG
+    STATUS("Testing notified intrinsic array put (contiguous)...")
+    sca_int100_1 = -666
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 40
+      j = peer*1000 + i
+      sca_int100_1(2*i:2*i+2)[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      ia = sca_int100_1(2*i:2*i+2)
+      if (any(ia /= j)) then
+        write(*,'(A,3I0,A,I3)')  "FAIL: sca_int100_1 received: ", ia, " expected = ", j
+        fail_count = fail_count + 1
+      end if
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
+# endif
 
-  call sync_all
-  if (MOD(THIS_IMAGE(),2) == 1) then
-    call test_save_extern_coarray
-    call test_save_extern_coarray
-  end if
+# if HAVE_NOTIFY_ARRAY_STRIDED
+    STATUS("Testing notified intrinsic array put (strided 1D)...")
+    sca_int100_1 = -1
+    sca_log_1 = .false.
+    call sync_all
+    do i = 1, 20
+      j = peer*1000 + i
+      sca_int100_1(4*i:4*i+4:2)[peer, NOTIFY=test_notify] = me*1000 + i
+      NOTIFY WAIT (test_notify)
+      ia = sca_int100_1(4*i:4*i+4:2)
+      if (any(ia /= j)) then
+        write(*,'(A,3I0,A,I3)')  "FAIL: sca_int100_1 received: ", ia, " expected = ", j
+        fail_count = fail_count + 1
+      end if
+      CHECK_VALI(sca_int100_1(4*i+1),-1)
+      CHECK_VALI(sca_int100_1(4*i+3),-1)
+      sca_log_1[peer, NOTIFY=test_notify] = (mod(i,2) == 1)
+      NOTIFY WAIT (test_notify)
+      CHECK_VALL(sca_log_1, (mod(i,2) == 1))
+    end do
+# endif
 
-  call sync_all
-  if (MOD(THIS_IMAGE(),2) == 1) then
-    call test_module_coarray
-    call test_module_coarray
-  end if
+# if HAVE_LOCK_TYPE
+  CHECK_TYPE_COMPLIANCE(LOCK_TYPE, default_lock, .false., 64)
+# endif
 
   call sync_all
   write(*,'(A,I0,A,I0,A)') "Goodbye from image ", me, " of ", ni, " images"
@@ -1001,15 +1103,23 @@ program native_multi_image
   ! explicit flush for now until we have multi-image stop support
   call flush_all
   call sync_all
+  block
+    character(len=8) :: hex_str
+    write(hex_str, '(Z8.8)') current_hash
+    STATUS(tostring(status_count)//" tests executed ("//hex_str//")")
+  end block
   if (fail_count > 0) then
-    STATUS("ERROR: "//tostring(fail_count)//" tests FAILED.")
+    STATUS("ERROR: "//tostring(fail_count)//" test checks FAILED.")
   else
     STATUS("All tests passed.")
   end if
 #if IGNORE_FAILURES
-  STATUS("WARNING: Ignoring "//tostring(IGNORE_FAILURES)//" failures.")
-  fail_count = MAX(0, fail_count - IGNORE_FAILURES)
+  if (fail_count > 0) then
+    STATUS("WARNING: Ignoring "//tostring(IGNORE_FAILURES)//" failures.")
+    fail_count = MAX(0, fail_count - IGNORE_FAILURES)
+  end if
 #endif
+  fail_count = MIN(fail_count, 255)
   stop fail_count
 
   contains
@@ -1064,7 +1174,7 @@ program native_multi_image
       if (subject_size /= size(default_bytes)) ERROR STOP "INTERNAL ERROR: representation size mismatch"
 
     if (TYPES_PRIF_COMPLIANT == 0) then
-      STATUS("  (validation skipped)")
+      STATUS_EXTRA("  (validation skipped)")
     else
       if (is_team) then
 #     if HAVE_TEAM_TYPE
@@ -1075,7 +1185,7 @@ program native_multi_image
           diag = "FAIL (should be exactly " // tostring(reference_size) // " bytes)"
           fail_count = fail_count + 1
         end if
-        STATUS("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
+        STATUS_EXTRA("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
 
         ! check default initialization
         dummy_team_type_var = transfer(team_var, dummy_team_type_var)
@@ -1085,7 +1195,7 @@ program native_multi_image
           diag = "FAIL (not default-initialized to null(): " // hexdump(default_bytes)// ")"
           fail_count = fail_count + 1
         end if
-        STATUS("  Default init of " // type_name // " ==> " // diag)
+        STATUS_EXTRA("  Default init of " // type_name // " ==> " // diag)
 #     endif
       else
 #     if TYPES_IMPORT_PRIF
@@ -1099,7 +1209,7 @@ program native_multi_image
           fail_count = fail_count + 1
         end if
 #     endif
-        STATUS("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
+        STATUS_EXTRA("  Size of " // type_name // ": " // tostring(subject_size) // " bytes ==> " // diag)
 
         ! check default initialization
         if (all(default_bytes == 0)) then
@@ -1109,7 +1219,7 @@ program native_multi_image
                  hexdump(default_bytes) // ")"
           fail_count = fail_count + 1
         end if
-        STATUS("  Default init of " // type_name // " ==> " // diag)
+        STATUS_EXTRA("  Default init of " // type_name // " ==> " // diag)
       end if
     end if
     end subroutine

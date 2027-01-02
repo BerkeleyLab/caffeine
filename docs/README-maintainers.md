@@ -40,6 +40,10 @@ Conventions for code and commits in Caffeine
 * Identifiers named `image` and `rank` refer to processes. Any identifier named `image` represents
   the process as 1-based number (Fortran-style), while `rank` represents the process as 0-based
   number (C-style) (i.e. rank == image - 1)
+* Do not create any saved variable initializers or derived type default initializers whose values
+  might induce dynamic initialization (e.g. array fill, non-null pointer association);
+  these potentially endanger the safety of `prif_init()` invocation from dynamic initializers.
+  Any such library initialization should be performed during execution of `prif_init()`.
 * When writing or making changes to BIND(C) interfaces, be vigilant when checking that the types
   and attributes of the arguments and return values are equivalent across the Fortran and
   C declarations
