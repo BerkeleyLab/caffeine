@@ -285,6 +285,13 @@ module helpers
   public
     integer :: fail_count = 0 
     integer :: status_count = 0
+
+    ! FNV-1a 32-bit constants (stored in signed 32-bit two's complement)
+    ! Offset basis: 0x811C9DC5 (-2128831035 in signed int32)
+    ! FNV prime:    0x01000193 (16777619 in signed int32)
+    integer(int32), parameter :: FNV_OFFSET_BASIS = int(z'811C9DC5', int32)
+    integer(int32), parameter :: FNV_PRIME        = 16777619_int32
+    integer(int32) :: current_hash = FNV_OFFSET_BASIS
   contains
     function tostring(int, width) result(res)
       integer, intent(in) :: int
@@ -323,6 +330,18 @@ module helpers
       flush output_unit
       flush error_unit
     end subroutine
+    subroutine update_hash(str)
+        character(len=*), intent(in) :: str
+        integer :: i
+        integer(int32) :: byte_val
+
+        do i = 1, len(str)
+            ! Mask to lower 8 bits to safely treat character code as an unsigned byte
+            byte_val = iand(ichar(str(i:i), kind=int32), int(z'FF', int32))
+            current_hash = ieor(current_hash, byte_val)
+            current_hash = current_hash * FNV_PRIME
+        end do
+    end subroutine
     subroutine status(str, collective, counted)
       character(len=*), intent(in) :: str
       logical, optional, intent(in) :: collective
@@ -333,8 +352,11 @@ module helpers
       if (count) status_count = status_count + 1
       call flush_all
       if (coll) call sync_all
-      if (THIS_IMAGE() == 1) write(*,'(A)') str
-      call flush_all
+      if (THIS_IMAGE() == 1) then
+        write(*,'(A)') str
+        call flush_all
+        if (count) call update_hash(str)
+      end if
       if (coll) call sync_all
     end subroutine
 
@@ -741,10 +763,10 @@ program native_multi_image
 #   if HAVE_COBOUND
     STATUS("Testing LCOBOUND/UCOBOUND...")
     if (THIS_IMAGE() == 1) then
-      write(*,'(A,2I3)') "lcobound(sca_int_2) = ", LCOBOUND(sca_int_2)
-      write(*,'(A,2I3)') "ucobound(sca_int_2) = ", UCOBOUND(sca_int_2)
-      write(*,'(A,3I3)') "lcobound(sca_int_3) = ", LCOBOUND(sca_int_3)
-      write(*,'(A,3I3)') "ucobound(sca_int_3) = ", UCOBOUND(sca_int_3)
+      write(*,'(A,2I3)') "  lcobound(sca_int_2) = ", LCOBOUND(sca_int_2)
+      write(*,'(A,2I3)') "  ucobound(sca_int_2) = ", UCOBOUND(sca_int_2)
+      write(*,'(A,3I3)') "  lcobound(sca_int_3) = ", LCOBOUND(sca_int_3)
+      write(*,'(A,3I3)') "  ucobound(sca_int_3) = ", UCOBOUND(sca_int_3)
     end if
     block
       integer :: co3(3)
@@ -771,7 +793,7 @@ program native_multi_image
 #   if HAVE_COSHAPE
     STATUS("Testing COSHAPE...")
     if (THIS_IMAGE() == 1) then
-      write(*,'(A,3I3)') "coshape(sca_int_3) = ", COSHAPE(sca_int_3)
+      write(*,'(A,3I3)') "  coshape(sca_int_3) = ", COSHAPE(sca_int_3)
     end if
     block
       integer :: co3(3)
@@ -1081,7 +1103,11 @@ program native_multi_image
   ! explicit flush for now until we have multi-image stop support
   call flush_all
   call sync_all
-  STATUS(tostring(status_count)//" tests executed.")
+  block
+    character(len=8) :: hex_str
+    write(hex_str, '(Z8.8)') current_hash
+    STATUS(tostring(status_count)//" tests executed ("//hex_str//")")
+  end block
   if (fail_count > 0) then
     STATUS("ERROR: "//tostring(fail_count)//" test checks FAILED.")
   else
